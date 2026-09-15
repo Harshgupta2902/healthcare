@@ -225,7 +225,7 @@ function ProfessionalProfileForm({
               </FormItem>
             )}
           />
-          <ProfessionalProfileFields form={form} />
+          <ProfessionalProfileFields form={form as unknown as SharedProfileForm} />
           {professional.user_id ? (
             <ProfessionalAvailabilityTimingsEditor professionalUserId={professional.user_id} />
           ) : null}
@@ -282,8 +282,7 @@ function NewProfessionalAccountForm({
 
   useEffect(() => {
     if (open) form.reset()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open])
+  }, [open, form])
 
   const onSubmit = (data: ProfessionalAccountFormData) => {
     startTransition(async () => {
@@ -416,13 +415,11 @@ function NewProfessionalAccountForm({
  * Shared profile fields used by both the create-account and edit-profile forms.
  * Both form shapes include these keys, so the field names line up.
  */
-/* eslint-disable @typescript-eslint/no-explicit-any */
-function ProfessionalProfileFields({
-  form,
-}: {
-  // Both schemas share these field names; use a loose type so one component serves both.
-  form: UseFormReturn<any>
-}) {
+// Both form schemas contain these shared profile fields, so a single component
+// serves both. The account schema is a superset, so we type against it.
+type SharedProfileForm = UseFormReturn<ProfessionalAccountFormData>
+
+function ProfessionalProfileFields({ form }: { form: SharedProfileForm }) {
   return (
     <>
       <FormField
