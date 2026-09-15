@@ -338,3 +338,70 @@ export async function sendConsultationMeetingInviteEmails(params: {
         icsFilename: params.icsFilename,
     })
 }
+
+function professionalCredentialsTemplate(params: {
+  recipientName: string
+  loginEmail: string
+  temporaryPassword: string
+  loginUrl: string
+}): string {
+  const appUrl = getAppUrl()
+  const safeName = escapeHtml(params.recipientName)
+  const safePassword = escapeHtml(params.temporaryPassword)
+
+  const bodyHtml = `
+      ${emailHeading('Your professional account is ready')}
+      ${emailParagraph(`Hi ${safeName},`)}
+      ${emailParagraph('An account has been created for you so you can sign in and manage your professional profile, availability, and consultations. Use the credentials below to log in:')}
+      <table cellspacing="0" cellpadding="0" border="0" role="presentation" style="width:100%;margin:20px 0;border:1px solid ${EMAIL.outlineLight};border-radius:12px;background-color:${EMAIL.surfaceContainer};">
+        <tr>
+          <td style="padding:18px 20px;">
+            ${emailDetailRow('Username / Email:', params.loginEmail)}
+            <p style="margin:0;font-family:${EMAIL.fontSans};font-size:16px;line-height:1.6;color:${EMAIL.onSurfaceVariant};">
+              <strong style="color:${EMAIL.onSurface};">Temporary password:</strong>
+              <span style="font-family:'Courier New',monospace;font-weight:700;letter-spacing:0.04em;color:${EMAIL.brand};">${safePassword}</span>
+            </p>
+          </td>
+        </tr>
+      </table>
+      ${emailPrimaryButton(params.loginUrl, 'Log in to your account')}
+      ${emailParagraph('For your security, please change your password after your first login. If you did not expect this account, please contact our team.')}
+    `
+
+  return buildEmailShell({
+    appUrl,
+    bodyHtml,
+    footerHtml: `<p style="margin:0;font-family:'Inter','Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#76849f;text-align:center;">
+          Keep these credentials private and never share your password with anyone.
+        </p>`,
+  })
+}
+
+/**
+ * Sends login credentials to a professional whose account was created by an admin.
+ * Throws on configuration / send failure so the caller can decide what to do.
+ */
+export async function sendProfessionalCredentialsEmail(params: {
+  email: string
+  recipientName: string
+  temporaryPassword: string
+}): Promise<void> {
+  const t = getTransporter()
+  const safeName = params.recipientName.trim() || params.email.split('@')[0] || 'there'
+  // Login is a modal opened via the `?auth=login` query param on the app root.
+  const loginUrl = `${getAppUrl().replace(/\/+$/, '')}/?auth=login`
+
+  const info = await t.sendMail({
+    from: getFromAddress(),
+    to: params.email,
+    subject: 'Your Protealth professional account has been created',
+    html: professionalCredentialsTemplate({
+      recipientName: safeName,
+      loginEmail: params.email,
+      temporaryPassword: params.temporaryPassword,
+      loginUrl,
+    }),
+  })
+
+  console.log('[mailer] Professional credentials sent:', info.messageId, '→', params.email)
+}
