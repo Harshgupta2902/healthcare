@@ -579,6 +579,7 @@ CREATE TABLE IF NOT EXISTS public.professional_profiles (
   years_of_experience INT,
   consultation_fee INT,
   is_verified BOOLEAN DEFAULT FALSE,
+  city TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -1012,6 +1013,146 @@ $$;
 
 REVOKE ALL ON FUNCTION public.delete_user_account(UUID) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.delete_user_account(UUID) TO authenticated;
+
+-- Admin-only: create a full professional login account (auth.users + auth.identities +
+-- public.users + professional_profiles) in one transaction. Mirrors what the Supabase
+-- dashboard "Add user" does, using pgcrypto's crypt()/gen_salt('bf') for the bcrypt hash.
+-- Needed because the app has no service_role key to call auth.admin.createUser.
+CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
+
+CREATE OR REPLACE FUNCTION public.admin_create_professional(
+  p_email TEXT,
+  p_password TEXT,
+  p_name TEXT,
+  p_phone TEXT DEFAULT NULL,
+  p_phone_country_code TEXT DEFAULT NULL,
+  p_name_title TEXT DEFAULT NULL,
+  p_specialization TEXT DEFAULT NULL,
+  p_license_number TEXT DEFAULT NULL,
+  p_bio TEXT DEFAULT NULL,
+  p_years_of_experience INT DEFAULT NULL,
+  p_consultation_fee INT DEFAULT NULL,
+  p_is_verified BOOLEAN DEFAULT FALSE,
+  p_city TEXT DEFAULT NULL
+)
+RETURNS UUID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = auth, public, extensions
+AS $$
+DECLARE
+  v_caller_role TEXT;
+  v_user_id UUID := gen_random_uuid();
+  v_email TEXT := lower(trim(p_email));
+  v_now TIMESTAMPTZ := now();
+  v_meta JSONB;
+BEGIN
+  -- AuthZ: only admins may call this.
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Not authenticated' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT role INTO v_caller_role FROM public.users WHERE id = auth.uid();
+  IF v_caller_role IS DISTINCT FROM 'admin' THEN
+    RAISE EXCEPTION 'Admin access required' USING ERRCODE = '42501';
+  END IF;
+
+  -- Validation.
+  IF v_email IS NULL OR v_email = '' THEN
+    RAISE EXCEPTION 'Email is required' USING ERRCODE = '22023';
+  END IF;
+  IF p_password IS NULL OR length(p_password) < 8 THEN
+    RAISE EXCEPTION 'Password must be at least 8 characters' USING ERRCODE = '22023';
+  END IF;
+  IF coalesce(trim(p_name), '') = '' THEN
+    RAISE EXCEPTION 'Name is required' USING ERRCODE = '22023';
+  END IF;
+  IF coalesce(trim(p_specialization), '') = '' THEN
+    RAISE EXCEPTION 'Specialization is required' USING ERRCODE = '22023';
+  END IF;
+  IF coalesce(trim(p_license_number), '') = '' THEN
+    RAISE EXCEPTION 'License number is required' USING ERRCODE = '22023';
+  END IF;
+
+  -- Duplicate guard (case-insensitive).
+  IF EXISTS (SELECT 1 FROM auth.users WHERE lower(email) = v_email) THEN
+    RAISE EXCEPTION 'An account with this email already exists' USING ERRCODE = '23505';
+  END IF;
+
+  v_meta := jsonb_build_object(
+    'sub', v_user_id::text,
+    'name', p_name,
+    'role', 'professional',
+    'email', v_email,
+    'email_verified', true,
+    'phone_verified', false
+  );
+  IF coalesce(trim(p_name_title), '') <> '' THEN
+    v_meta := v_meta || jsonb_build_object('name_title', trim(p_name_title));
+  END IF;
+
+  -- 1. Auth user (email pre-confirmed so they can log in immediately).
+  INSERT INTO auth.users (
+    instance_id, id, aud, role, email, encrypted_password,
+    email_confirmed_at, raw_app_meta_data, raw_user_meta_data,
+    created_at, updated_at, is_super_admin, is_anonymous
+  ) VALUES (
+    '00000000-0000-0000-0000-000000000000', v_user_id, 'authenticated', 'authenticated',
+    v_email, extensions.crypt(p_password, extensions.gen_salt('bf')),
+    v_now,
+    '{"provider":"email","providers":["email"]}'::jsonb,
+    v_meta,
+    v_now, v_now, false, false
+  );
+
+  -- 2. Identity row (GoTrue requires this for email/password sign-in).
+  INSERT INTO auth.identities (
+    provider_id, user_id, identity_data, provider,
+    last_sign_in_at, created_at, updated_at
+  ) VALUES (
+    v_user_id::text, v_user_id, v_meta, 'email',
+    v_now, v_now, v_now
+  );
+
+  -- 3. Mirror into public.users (the on_auth_user_created trigger also fires;
+  --    ON CONFLICT keeps this safe and fills phone columns the trigger omits).
+  INSERT INTO public.users (id, name, email, role, phone, phone_country_code, created_at, updated_at)
+  VALUES (
+    v_user_id, p_name, v_email, 'professional',
+    nullif(trim(coalesce(p_phone, '')), ''),
+    nullif(trim(coalesce(p_phone_country_code, '')), ''),
+    v_now, v_now
+  )
+  ON CONFLICT (id) DO UPDATE
+    SET name = EXCLUDED.name,
+        role = 'professional',
+        phone = EXCLUDED.phone,
+        phone_country_code = EXCLUDED.phone_country_code,
+        updated_at = v_now;
+
+  -- 4. Professional profile.
+  INSERT INTO public.professional_profiles (
+    user_id, specialization, license_number, bio, name_title,
+    years_of_experience, consultation_fee, is_verified, city, created_at, updated_at
+  ) VALUES (
+    v_user_id, p_specialization, p_license_number,
+    nullif(trim(coalesce(p_bio, '')), ''),
+    nullif(trim(coalesce(p_name_title, '')), ''),
+    p_years_of_experience, p_consultation_fee, coalesce(p_is_verified, false),
+    nullif(trim(coalesce(p_city, '')), ''),
+    v_now, v_now
+  );
+
+  RETURN v_user_id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.admin_create_professional(
+  TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, INT, INT, BOOLEAN, TEXT
+) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.admin_create_professional(
+  TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, INT, INT, BOOLEAN, TEXT
+) TO authenticated;
 
 -- 🔐 Permission Grants
 GRANT USAGE ON SCHEMA public TO authenticated;
