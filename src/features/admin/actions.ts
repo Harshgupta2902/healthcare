@@ -1,6 +1,8 @@
 'use server'
 
 import { createClient } from '@/lib/supabase/server'
+import { createIsolatedClient } from '@/lib/supabase/isolated'
+import { sendProfessionalCredentialsEmail } from '@/lib/mailer'
 import { z } from 'zod'
 import { revalidatePath } from 'next/cache'
 import { after } from 'next/server'
@@ -357,6 +359,143 @@ export async function createProfessional(data: z.infer<typeof professionalSchema
   revalidatePath('/application/enter/professionals')
   revalidatePath('/consultants', 'layout')
   return { success: true as const, data: result }
+}
+
+// Create a full professional login account (auth user + public.users + profile)
+// using the same details captured at self-registration, then email credentials.
+const createProfessionalAccountSchema = z.object({
+  name: z.string().trim().min(2, 'Name must be at least 2 characters'),
+  email: z.string().trim().email('Please enter a valid email address.'),
+  password: z.string().min(8, 'Password must be at least 8 characters').max(72, 'Password is too long'),
+  phone: z.string().trim().optional().nullable(),
+  phone_country_code: z.string().trim().optional().nullable(),
+  name_title: z.string().trim().optional().nullable(),
+  specialization: z.string().min(1, 'Specialization is required'),
+  license_number: z.string().min(1, 'License number is required'),
+  bio: z.string().optional().nullable(),
+  years_of_experience: z.number().int().min(0).optional().nullable(),
+  consultation_fee: z.number().int().min(0).optional().nullable(),
+  is_verified: z.boolean().default(false),
+  city: z.string().optional().nullable(),
+})
+
+export type CreateProfessionalAccountInput = z.infer<typeof createProfessionalAccountSchema>
+
+export async function createProfessionalAccount(data: CreateProfessionalAccountInput) {
+  const auth = await requireAdmin()
+  if (!auth.ok) return { success: false as const, error: auth.error }
+
+  const parsed = createProfessionalAccountSchema.safeParse(data)
+  if (!parsed.success) return { success: false as const, error: zodFirstError(parsed.error) }
+
+  const {
+    name,
+    email,
+    password,
+    phone,
+    phone_country_code,
+    name_title,
+    specialization,
+    license_number,
+    bio,
+    years_of_experience,
+    consultation_fee,
+    is_verified,
+    city,
+  } = parsed.data
+
+  const normalizedEmail = email.trim().toLowerCase()
+  const trimmedTitle = name_title?.trim() || undefined
+
+  // 1. Register the account exactly like self-registration: go through GoTrue via
+  //    auth.signUp so Supabase hashes the password and can log them back in with
+  //    the same email + password. We use an isolated client so this does NOT
+  //    overwrite the admin's own session cookies.
+  const isolated = createIsolatedClient()
+  const { data: signUpData, error: signUpError } = await isolated.auth.signUp({
+    email: normalizedEmail,
+    password,
+    options: {
+      data: {
+        name,
+        role: 'professional',
+        ...(trimmedTitle ? { name_title: trimmedTitle } : {}),
+      },
+    },
+  })
+
+  if (signUpError || !signUpData.user) {
+    const message = signUpError?.message || 'Could not create the account.'
+    const friendly = /already registered|already exists|duplicate/i.test(message)
+      ? 'An account with this email already exists.'
+      : message
+    return { success: false as const, error: friendly }
+  }
+
+  const newUserId = signUpData.user.id
+
+  // 2. The on_auth_user_created trigger inserts the public.users row from the
+  //    signUp metadata. Fill in phone + ensure role using the admin session
+  //    (admins can manage all users via RLS). Non-fatal if phone is absent.
+  const supabase = await createClient()
+  const { error: userError } = await supabase
+    .from('users')
+    .update({
+      role: 'professional',
+      phone: phone?.trim() || null,
+      phone_country_code: phone_country_code?.trim() || null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', newUserId)
+
+  if (userError) {
+    console.error('[createProfessionalAccount] user update failed:', userError.message)
+  }
+
+  // 3. Create the professional profile row.
+  const { error: profileError } = await supabase.from('professional_profiles').insert({
+    user_id: newUserId,
+    specialization,
+    license_number,
+    bio: bio?.trim() || null,
+    name_title: trimmedTitle ?? null,
+    years_of_experience: years_of_experience ?? null,
+    consultation_fee: consultation_fee ?? null,
+    is_verified,
+    city: city?.trim() || null,
+  })
+
+  if (profileError) {
+    return {
+      success: false as const,
+      error: `Account was created, but the professional profile could not be saved: ${profileError.message}`,
+    }
+  }
+
+  // 4. Email the credentials. Non-fatal if it fails — the account already exists.
+  let emailSent = true
+  try {
+    await sendProfessionalCredentialsEmail({
+      email: normalizedEmail,
+      recipientName: name,
+      temporaryPassword: password,
+    })
+  } catch (mailErr) {
+    emailSent = false
+    console.error('[createProfessionalAccount] credentials email failed:', mailErr)
+  }
+
+  revalidatePath('/application/enter/professionals')
+  revalidatePath('/consultants', 'layout')
+
+  return {
+    success: true as const,
+    userId: newUserId,
+    emailSent,
+    warning: emailSent
+      ? undefined
+      : 'Account created, but the credentials email could not be sent. Share the login details manually.',
+  }
 }
 
 export async function updateProfessional(id: string, data: Partial<z.infer<typeof professionalSchema>>) {
