@@ -2,10 +2,10 @@
 -- PostgreSQL database dump
 --
 
-\restrict h3fEmHwePOp5LbD0HqScvBPwttuduqt6kkcEGci0Jtpn55uPfGHl5F7UeEhnABW
+\restrict w6zYmcIUmMmKhJgzpDiptslCLUGP3o5cYSFIKH3mMH00caSidjYayX2iUMbZ3CX
 
 -- Dumped from database version 17.6
--- Dumped by pg_dump version 17.10
+-- Dumped by pg_dump version 17.11
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
@@ -45,6 +45,7 @@ DROP POLICY IF EXISTS "Blog authors delete own blog cover images" ON storage.obj
 DROP POLICY IF EXISTS "Admins manage all blog cover images" ON storage.objects;
 DROP POLICY IF EXISTS guest_appointments_insert_all ON public.guest_appointments;
 DROP POLICY IF EXISTS "Users update own comments" ON public.blog_comments;
+DROP POLICY IF EXISTS "Users read own slot reservations" ON public.professional_slot_reservations;
 DROP POLICY IF EXISTS "Users read own pending comments" ON public.blog_comments;
 DROP POLICY IF EXISTS "Users insert own admin notification rows" ON public.admin_notifications;
 DROP POLICY IF EXISTS "Users can view own medications" ON public.medications;
@@ -60,15 +61,22 @@ DROP POLICY IF EXISTS "Read likes on published posts" ON public.blog_post_likes;
 DROP POLICY IF EXISTS "Read approved comments on published posts" ON public.blog_comments;
 DROP POLICY IF EXISTS "Public users are viewable by everyone" ON public.users;
 DROP POLICY IF EXISTS "Public read published blog posts" ON public.blog_posts;
+DROP POLICY IF EXISTS "Public read active slot reservations" ON public.professional_slot_reservations;
 DROP POLICY IF EXISTS "Public read active blog categories" ON public.blog_categories;
 DROP POLICY IF EXISTS "Public qualifications are viewable by everyone" ON public.professional_qualifications;
 DROP POLICY IF EXISTS "Public profiles are viewable by everyone" ON public.professional_profiles;
 DROP POLICY IF EXISTS "Public availability is viewable by everyone" ON public.professional_availability;
 DROP POLICY IF EXISTS "Professionals update own guest bookings" ON public.guest_appointments;
+DROP POLICY IF EXISTS "Professionals read own payments" ON public.payments;
+DROP POLICY IF EXISTS "Professionals read own calendar reservations" ON public.professional_slot_reservations;
 DROP POLICY IF EXISTS "Professionals read guest bookings assigned to them" ON public.guest_appointments;
+DROP POLICY IF EXISTS "Professionals read confirmed booking orders" ON public.booking_orders;
 DROP POLICY IF EXISTS "Professionals can manage own qualifications" ON public.professional_qualifications;
 DROP POLICY IF EXISTS "Professionals can manage own profile" ON public.professional_profiles;
 DROP POLICY IF EXISTS "Professionals can manage own availability" ON public.professional_availability;
+DROP POLICY IF EXISTS "Patients read own payments" ON public.payments;
+DROP POLICY IF EXISTS "Patients read own booking orders" ON public.booking_orders;
+DROP POLICY IF EXISTS "Patients insert own booking orders" ON public.booking_orders;
 DROP POLICY IF EXISTS "Engagement users manage own likes" ON public.blog_post_likes;
 DROP POLICY IF EXISTS "Engagement users insert comments" ON public.blog_comments;
 DROP POLICY IF EXISTS "Authors update own blog posts" ON public.blog_posts;
@@ -83,11 +91,17 @@ DROP POLICY IF EXISTS "Allow public newsletter signup" ON public.newsletter_subs
 DROP POLICY IF EXISTS "Allow public insert" ON public.guest_appointments;
 DROP POLICY IF EXISTS "Allow public contact message insert" ON public.contact_messages;
 DROP POLICY IF EXISTS "Allow auth trigger insert" ON public.users;
+DROP POLICY IF EXISTS "Admins update app settings" ON public.app_settings;
 DROP POLICY IF EXISTS "Admins store own Google calendar tokens" ON public.google_calendar_connections;
+DROP POLICY IF EXISTS "Admins read app settings" ON public.app_settings;
 DROP POLICY IF EXISTS "Admins manage blog posts" ON public.blog_posts;
 DROP POLICY IF EXISTS "Admins manage blog categories" ON public.blog_categories;
+DROP POLICY IF EXISTS "Admins manage all slot reservations" ON public.professional_slot_reservations;
+DROP POLICY IF EXISTS "Admins manage all payments" ON public.payments;
 DROP POLICY IF EXISTS "Admins manage all newsletter campaigns" ON public.newsletter_campaigns;
+DROP POLICY IF EXISTS "Admins manage all booking orders" ON public.booking_orders;
 DROP POLICY IF EXISTS "Admins manage all blog comments" ON public.blog_comments;
+DROP POLICY IF EXISTS "Admins insert app settings" ON public.app_settings;
 DROP POLICY IF EXISTS "Admins can update notifications" ON public.admin_notifications;
 DROP POLICY IF EXISTS "Admins can read notifications" ON public.admin_notifications;
 DROP POLICY IF EXISTS "Admins can manage all users" ON public.users;
@@ -110,18 +124,34 @@ ALTER TABLE IF EXISTS ONLY storage.s3_multipart_uploads_parts DROP CONSTRAINT IF
 ALTER TABLE IF EXISTS ONLY storage.s3_multipart_uploads DROP CONSTRAINT IF EXISTS s3_multipart_uploads_bucket_id_fkey;
 ALTER TABLE IF EXISTS ONLY storage.objects DROP CONSTRAINT IF EXISTS "objects_bucketId_fkey";
 ALTER TABLE IF EXISTS ONLY public.users DROP CONSTRAINT IF EXISTS users_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.professional_slot_reservations DROP CONSTRAINT IF EXISTS professional_slot_reservations_professional_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.professional_slot_reservations DROP CONSTRAINT IF EXISTS professional_slot_reservations_held_by_user_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.professional_slot_reservations DROP CONSTRAINT IF EXISTS professional_slot_reservations_guest_appointment_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.professional_slot_reservations DROP CONSTRAINT IF EXISTS professional_slot_reservations_booking_order_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.professional_qualifications DROP CONSTRAINT IF EXISTS professional_qualifications_professional_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.professional_profiles DROP CONSTRAINT IF EXISTS professional_profiles_user_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.professional_availability DROP CONSTRAINT IF EXISTS professional_availability_professional_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.payments DROP CONSTRAINT IF EXISTS payments_professional_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.payments DROP CONSTRAINT IF EXISTS payments_guest_appointment_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.payments DROP CONSTRAINT IF EXISTS payments_client_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.payments DROP CONSTRAINT IF EXISTS payments_booking_order_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.newsletter_campaigns DROP CONSTRAINT IF EXISTS newsletter_campaigns_sent_by_fkey;
 ALTER TABLE IF EXISTS ONLY public.medications DROP CONSTRAINT IF EXISTS medications_user_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.medical_history DROP CONSTRAINT IF EXISTS medical_history_user_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.medical_documents DROP CONSTRAINT IF EXISTS medical_documents_user_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.insurance DROP CONSTRAINT IF EXISTS insurance_user_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.guest_appointments DROP CONSTRAINT IF EXISTS guest_appointments_slot_reservation_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.guest_appointments DROP CONSTRAINT IF EXISTS guest_appointments_professional_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.guest_appointment_prescription_shares DROP CONSTRAINT IF EXISTS guest_appointment_prescription_source_guest_appointment_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.guest_appointment_prescription_shares DROP CONSTRAINT IF EXISTS guest_appointment_prescription_shares_guest_appointment_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.guest_appointment_prescription_shares DROP CONSTRAINT IF EXISTS guest_appointment_prescription_shares_created_by_fkey;
 ALTER TABLE IF EXISTS ONLY public.google_meet_events DROP CONSTRAINT IF EXISTS google_meet_events_created_by_fkey;
 ALTER TABLE IF EXISTS ONLY public.google_calendar_connections DROP CONSTRAINT IF EXISTS google_calendar_connections_user_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.client_medical_profiles DROP CONSTRAINT IF EXISTS client_medical_profiles_user_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.booking_orders DROP CONSTRAINT IF EXISTS booking_orders_user_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.booking_orders DROP CONSTRAINT IF EXISTS booking_orders_slot_reservation_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.booking_orders DROP CONSTRAINT IF EXISTS booking_orders_professional_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.booking_orders DROP CONSTRAINT IF EXISTS booking_orders_guest_appointment_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.blog_posts DROP CONSTRAINT IF EXISTS blog_posts_reviewed_by_fkey;
 ALTER TABLE IF EXISTS ONLY public.blog_posts DROP CONSTRAINT IF EXISTS blog_posts_category_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.blog_posts DROP CONSTRAINT IF EXISTS blog_posts_author_id_fkey;
@@ -134,12 +164,16 @@ ALTER TABLE IF EXISTS ONLY public.blog_comments DROP CONSTRAINT IF EXISTS blog_c
 ALTER TABLE IF EXISTS ONLY public.blog_comments DROP CONSTRAINT IF EXISTS blog_comments_parent_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.appointments DROP CONSTRAINT IF EXISTS appointments_professional_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.appointments DROP CONSTRAINT IF EXISTS appointments_client_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.app_settings DROP CONSTRAINT IF EXISTS app_settings_updated_by_fkey;
 ALTER TABLE IF EXISTS ONLY public.admin_notifications DROP CONSTRAINT IF EXISTS admin_notifications_actor_user_id_fkey;
 ALTER TABLE IF EXISTS ONLY auth.webauthn_credentials DROP CONSTRAINT IF EXISTS webauthn_credentials_user_id_fkey;
 ALTER TABLE IF EXISTS ONLY auth.webauthn_challenges DROP CONSTRAINT IF EXISTS webauthn_challenges_user_id_fkey;
 ALTER TABLE IF EXISTS ONLY auth.sso_domains DROP CONSTRAINT IF EXISTS sso_domains_sso_provider_id_fkey;
 ALTER TABLE IF EXISTS ONLY auth.sessions DROP CONSTRAINT IF EXISTS sessions_user_id_fkey;
 ALTER TABLE IF EXISTS ONLY auth.sessions DROP CONSTRAINT IF EXISTS sessions_oauth_client_id_fkey;
+ALTER TABLE IF EXISTS ONLY auth.scim_users DROP CONSTRAINT IF EXISTS scim_users_user_id_fkey;
+ALTER TABLE IF EXISTS ONLY auth.scim_users DROP CONSTRAINT IF EXISTS scim_users_sso_provider_id_fkey;
+ALTER TABLE IF EXISTS ONLY auth.scim_tokens DROP CONSTRAINT IF EXISTS scim_tokens_sso_provider_id_fkey;
 ALTER TABLE IF EXISTS ONLY auth.saml_relay_states DROP CONSTRAINT IF EXISTS saml_relay_states_sso_provider_id_fkey;
 ALTER TABLE IF EXISTS ONLY auth.saml_relay_states DROP CONSTRAINT IF EXISTS saml_relay_states_flow_state_id_fkey;
 ALTER TABLE IF EXISTS ONLY auth.saml_providers DROP CONSTRAINT IF EXISTS saml_providers_sso_provider_id_fkey;
@@ -149,6 +183,9 @@ ALTER TABLE IF EXISTS ONLY auth.oauth_consents DROP CONSTRAINT IF EXISTS oauth_c
 ALTER TABLE IF EXISTS ONLY auth.oauth_consents DROP CONSTRAINT IF EXISTS oauth_consents_client_id_fkey;
 ALTER TABLE IF EXISTS ONLY auth.oauth_authorizations DROP CONSTRAINT IF EXISTS oauth_authorizations_user_id_fkey;
 ALTER TABLE IF EXISTS ONLY auth.oauth_authorizations DROP CONSTRAINT IF EXISTS oauth_authorizations_client_id_fkey;
+ALTER TABLE IF EXISTS ONLY auth.mfa_recovery_codes DROP CONSTRAINT IF EXISTS mfa_recovery_codes_mfa_recovery_code_set_id_fkey;
+ALTER TABLE IF EXISTS ONLY auth.mfa_recovery_code_sets DROP CONSTRAINT IF EXISTS mfa_recovery_code_sets_user_id_fkey;
+ALTER TABLE IF EXISTS ONLY auth.mfa_recovery_code_sets DROP CONSTRAINT IF EXISTS mfa_recovery_code_sets_mfa_factor_id_fkey;
 ALTER TABLE IF EXISTS ONLY auth.mfa_factors DROP CONSTRAINT IF EXISTS mfa_factors_user_id_fkey;
 ALTER TABLE IF EXISTS ONLY auth.mfa_challenges DROP CONSTRAINT IF EXISTS mfa_challenges_auth_factor_id_fkey;
 ALTER TABLE IF EXISTS ONLY auth.mfa_amr_claims DROP CONSTRAINT IF EXISTS mfa_amr_claims_session_id_fkey;
@@ -159,6 +196,7 @@ DROP TRIGGER IF EXISTS protect_buckets_delete ON storage.buckets;
 DROP TRIGGER IF EXISTS enforce_bucket_name_length_trigger ON storage.buckets;
 DROP TRIGGER IF EXISTS tr_check_filters ON realtime.subscription;
 DROP TRIGGER IF EXISTS trg_refresh_blog_comment_count ON public.blog_comments;
+DROP TRIGGER IF EXISTS trg_enforce_prescription_share_limit ON public.guest_appointment_prescription_shares;
 DROP TRIGGER IF EXISTS trg_blog_posts_enforce_publish_rules ON public.blog_posts;
 DROP TRIGGER IF EXISTS trg_blog_comments_enforce_status_rules ON public.blog_comments;
 DROP TRIGGER IF EXISTS trg_admin_notify_newsletter_change ON public.newsletter_subscribers;
@@ -166,7 +204,10 @@ DROP TRIGGER IF EXISTS trg_admin_notify_new_user ON public.users;
 DROP TRIGGER IF EXISTS trg_admin_notify_guest_appointment ON public.guest_appointments;
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 DROP INDEX IF EXISTS storage.vector_indexes_name_bucket_id_idx;
+DROP INDEX IF EXISTS storage.objects_bucket_id_name_version_key;
 DROP INDEX IF EXISTS storage.name_prefix_search;
+DROP INDEX IF EXISTS storage.idx_objects_null_version;
+DROP INDEX IF EXISTS storage.idx_objects_current_version;
 DROP INDEX IF EXISTS storage.idx_objects_bucket_id_name_lower;
 DROP INDEX IF EXISTS storage.idx_objects_bucket_id_name;
 DROP INDEX IF EXISTS storage.idx_multipart_uploads_list;
@@ -176,11 +217,22 @@ DROP INDEX IF EXISTS storage.bname;
 DROP INDEX IF EXISTS realtime.subscription_subscription_id_entity_filters_action_filter_selec;
 DROP INDEX IF EXISTS realtime.messages_inserted_at_topic_index;
 DROP INDEX IF EXISTS realtime.ix_realtime_subscription_entity;
+DROP INDEX IF EXISTS public.registration_email_otps_email_created_idx;
+DROP INDEX IF EXISTS public.professional_slot_active_unique;
 DROP INDEX IF EXISTS public.professional_availability_professional_day_unique;
 DROP INDEX IF EXISTS public.newsletter_subscribers_email_lower_uidx;
+DROP INDEX IF EXISTS public.idx_slot_reservations_professional_start;
+DROP INDEX IF EXISTS public.idx_slot_reservations_held_expires;
+DROP INDEX IF EXISTS public.idx_payments_professional_id;
+DROP INDEX IF EXISTS public.idx_payments_client_id;
 DROP INDEX IF EXISTS public.idx_newsletter_campaigns_created_at;
+DROP INDEX IF EXISTS public.idx_booking_orders_user_id;
+DROP INDEX IF EXISTS public.idx_booking_orders_status_expires;
+DROP INDEX IF EXISTS public.idx_booking_orders_professional_id;
 DROP INDEX IF EXISTS public.idx_admin_notifications_unread;
 DROP INDEX IF EXISTS public.idx_admin_notifications_created_at;
+DROP INDEX IF EXISTS public.guest_appointment_prescription_shares_source_idx;
+DROP INDEX IF EXISTS public.guest_appointment_prescription_shares_guest_idx;
 DROP INDEX IF EXISTS public.blog_posts_status_published_at_idx;
 DROP INDEX IF EXISTS public.blog_posts_category_id_idx;
 DROP INDEX IF EXISTS public.blog_comments_post_created_idx;
@@ -202,6 +254,19 @@ DROP INDEX IF EXISTS auth.sso_domains_domain_idx;
 DROP INDEX IF EXISTS auth.sessions_user_id_idx;
 DROP INDEX IF EXISTS auth.sessions_oauth_client_id_idx;
 DROP INDEX IF EXISTS auth.sessions_not_after_idx;
+DROP INDEX IF EXISTS auth.scim_users_user_name_key;
+DROP INDEX IF EXISTS auth.scim_users_user_name_idx;
+DROP INDEX IF EXISTS auth.scim_users_user_id_idx;
+DROP INDEX IF EXISTS auth.scim_users_updated_at_idx;
+DROP INDEX IF EXISTS auth.scim_users_sso_provider_id_idx;
+DROP INDEX IF EXISTS auth.scim_users_id_idx;
+DROP INDEX IF EXISTS auth.scim_users_external_id_key;
+DROP INDEX IF EXISTS auth.scim_users_deleted_at_idx;
+DROP INDEX IF EXISTS auth.scim_users_created_at_idx;
+DROP INDEX IF EXISTS auth.scim_tokens_token_hash_key;
+DROP INDEX IF EXISTS auth.scim_tokens_sso_provider_id_idx;
+DROP INDEX IF EXISTS auth.scim_tokens_revoked_at_idx;
+DROP INDEX IF EXISTS auth.scim_tokens_expires_at_idx;
 DROP INDEX IF EXISTS auth.saml_relay_states_sso_provider_id_idx;
 DROP INDEX IF EXISTS auth.saml_relay_states_for_email_idx;
 DROP INDEX IF EXISTS auth.saml_relay_states_created_at_idx;
@@ -221,6 +286,7 @@ DROP INDEX IF EXISTS auth.oauth_consents_active_user_client_idx;
 DROP INDEX IF EXISTS auth.oauth_consents_active_client_idx;
 DROP INDEX IF EXISTS auth.oauth_clients_deleted_at_idx;
 DROP INDEX IF EXISTS auth.oauth_auth_pending_exp_idx;
+DROP INDEX IF EXISTS auth.mfa_recovery_codes_set_id_idx;
 DROP INDEX IF EXISTS auth.mfa_factors_user_id_idx;
 DROP INDEX IF EXISTS auth.mfa_factors_user_friendly_name_unique;
 DROP INDEX IF EXISTS auth.mfa_challenge_created_at_idx;
@@ -254,10 +320,14 @@ ALTER TABLE IF EXISTS ONLY realtime.messages DROP CONSTRAINT IF EXISTS messages_
 ALTER TABLE IF EXISTS realtime.messages DROP CONSTRAINT IF EXISTS messages_payload_exclusive;
 ALTER TABLE IF EXISTS ONLY public.users DROP CONSTRAINT IF EXISTS users_pkey;
 ALTER TABLE IF EXISTS ONLY public.users DROP CONSTRAINT IF EXISTS users_email_key;
+ALTER TABLE IF EXISTS ONLY public.registration_email_otps DROP CONSTRAINT IF EXISTS registration_email_otps_pkey;
+ALTER TABLE IF EXISTS ONLY public.professional_slot_reservations DROP CONSTRAINT IF EXISTS professional_slot_reservations_pkey;
 ALTER TABLE IF EXISTS ONLY public.professional_qualifications DROP CONSTRAINT IF EXISTS professional_qualifications_pkey;
 ALTER TABLE IF EXISTS ONLY public.professional_profiles DROP CONSTRAINT IF EXISTS professional_profiles_user_id_key;
 ALTER TABLE IF EXISTS ONLY public.professional_profiles DROP CONSTRAINT IF EXISTS professional_profiles_pkey;
 ALTER TABLE IF EXISTS ONLY public.professional_availability DROP CONSTRAINT IF EXISTS professional_availability_pkey;
+ALTER TABLE IF EXISTS ONLY public.payments DROP CONSTRAINT IF EXISTS payments_pkey;
+ALTER TABLE IF EXISTS ONLY public.payments DROP CONSTRAINT IF EXISTS payments_booking_order_id_key;
 ALTER TABLE IF EXISTS ONLY public.newsletter_subscribers DROP CONSTRAINT IF EXISTS newsletter_subscribers_pkey;
 ALTER TABLE IF EXISTS ONLY public.newsletter_subscribers DROP CONSTRAINT IF EXISTS newsletter_subscribers_email_key;
 ALTER TABLE IF EXISTS ONLY public.newsletter_rate_limits DROP CONSTRAINT IF EXISTS newsletter_rate_limits_pkey;
@@ -267,11 +337,15 @@ ALTER TABLE IF EXISTS ONLY public.medical_history DROP CONSTRAINT IF EXISTS medi
 ALTER TABLE IF EXISTS ONLY public.medical_documents DROP CONSTRAINT IF EXISTS medical_documents_pkey;
 ALTER TABLE IF EXISTS ONLY public.insurance DROP CONSTRAINT IF EXISTS insurance_pkey;
 ALTER TABLE IF EXISTS ONLY public.guest_appointments DROP CONSTRAINT IF EXISTS guest_appointments_pkey;
+ALTER TABLE IF EXISTS ONLY public.guest_appointment_prescription_shares DROP CONSTRAINT IF EXISTS guest_appointment_prescription_shares_unique_pair;
+ALTER TABLE IF EXISTS ONLY public.guest_appointment_prescription_shares DROP CONSTRAINT IF EXISTS guest_appointment_prescription_shares_pkey;
 ALTER TABLE IF EXISTS ONLY public.google_meet_events DROP CONSTRAINT IF EXISTS google_meet_events_pkey;
 ALTER TABLE IF EXISTS ONLY public.google_calendar_connections DROP CONSTRAINT IF EXISTS google_calendar_connections_pkey;
 ALTER TABLE IF EXISTS ONLY public.contact_messages DROP CONSTRAINT IF EXISTS contact_messages_pkey;
 ALTER TABLE IF EXISTS ONLY public.client_medical_profiles DROP CONSTRAINT IF EXISTS client_medical_profiles_user_id_key;
 ALTER TABLE IF EXISTS ONLY public.client_medical_profiles DROP CONSTRAINT IF EXISTS client_medical_profiles_pkey;
+ALTER TABLE IF EXISTS ONLY public.booking_orders DROP CONSTRAINT IF EXISTS booking_orders_pkey;
+ALTER TABLE IF EXISTS ONLY public.booking_orders DROP CONSTRAINT IF EXISTS booking_orders_order_number_key;
 ALTER TABLE IF EXISTS ONLY public.blog_posts DROP CONSTRAINT IF EXISTS blog_posts_slug_key;
 ALTER TABLE IF EXISTS ONLY public.blog_posts DROP CONSTRAINT IF EXISTS blog_posts_pkey;
 ALTER TABLE IF EXISTS ONLY public.blog_post_views DROP CONSTRAINT IF EXISTS blog_post_views_post_id_viewer_key_key;
@@ -281,6 +355,7 @@ ALTER TABLE IF EXISTS ONLY public.blog_comments DROP CONSTRAINT IF EXISTS blog_c
 ALTER TABLE IF EXISTS ONLY public.blog_categories DROP CONSTRAINT IF EXISTS blog_categories_slug_key;
 ALTER TABLE IF EXISTS ONLY public.blog_categories DROP CONSTRAINT IF EXISTS blog_categories_pkey;
 ALTER TABLE IF EXISTS ONLY public.appointments DROP CONSTRAINT IF EXISTS appointments_pkey;
+ALTER TABLE IF EXISTS ONLY public.app_settings DROP CONSTRAINT IF EXISTS app_settings_pkey;
 ALTER TABLE IF EXISTS ONLY public.admin_notifications DROP CONSTRAINT IF EXISTS admin_notifications_pkey;
 ALTER TABLE IF EXISTS ONLY auth.webauthn_credentials DROP CONSTRAINT IF EXISTS webauthn_credentials_pkey;
 ALTER TABLE IF EXISTS ONLY auth.webauthn_challenges DROP CONSTRAINT IF EXISTS webauthn_challenges_pkey;
@@ -289,6 +364,8 @@ ALTER TABLE IF EXISTS ONLY auth.users DROP CONSTRAINT IF EXISTS users_phone_key;
 ALTER TABLE IF EXISTS ONLY auth.sso_providers DROP CONSTRAINT IF EXISTS sso_providers_pkey;
 ALTER TABLE IF EXISTS ONLY auth.sso_domains DROP CONSTRAINT IF EXISTS sso_domains_pkey;
 ALTER TABLE IF EXISTS ONLY auth.sessions DROP CONSTRAINT IF EXISTS sessions_pkey;
+ALTER TABLE IF EXISTS ONLY auth.scim_users DROP CONSTRAINT IF EXISTS scim_users_pkey;
+ALTER TABLE IF EXISTS ONLY auth.scim_tokens DROP CONSTRAINT IF EXISTS scim_tokens_pkey;
 ALTER TABLE IF EXISTS ONLY auth.schema_migrations DROP CONSTRAINT IF EXISTS schema_migrations_pkey;
 ALTER TABLE IF EXISTS ONLY auth.saml_relay_states DROP CONSTRAINT IF EXISTS saml_relay_states_pkey;
 ALTER TABLE IF EXISTS ONLY auth.saml_providers DROP CONSTRAINT IF EXISTS saml_providers_pkey;
@@ -303,6 +380,10 @@ ALTER TABLE IF EXISTS ONLY auth.oauth_client_states DROP CONSTRAINT IF EXISTS oa
 ALTER TABLE IF EXISTS ONLY auth.oauth_authorizations DROP CONSTRAINT IF EXISTS oauth_authorizations_pkey;
 ALTER TABLE IF EXISTS ONLY auth.oauth_authorizations DROP CONSTRAINT IF EXISTS oauth_authorizations_authorization_id_key;
 ALTER TABLE IF EXISTS ONLY auth.oauth_authorizations DROP CONSTRAINT IF EXISTS oauth_authorizations_authorization_code_key;
+ALTER TABLE IF EXISTS ONLY auth.mfa_recovery_codes DROP CONSTRAINT IF EXISTS mfa_recovery_codes_pkey;
+ALTER TABLE IF EXISTS ONLY auth.mfa_recovery_code_sets DROP CONSTRAINT IF EXISTS mfa_recovery_code_sets_user_id_key;
+ALTER TABLE IF EXISTS ONLY auth.mfa_recovery_code_sets DROP CONSTRAINT IF EXISTS mfa_recovery_code_sets_pkey;
+ALTER TABLE IF EXISTS ONLY auth.mfa_recovery_code_sets DROP CONSTRAINT IF EXISTS mfa_recovery_code_sets_mfa_factor_id_key;
 ALTER TABLE IF EXISTS ONLY auth.mfa_factors DROP CONSTRAINT IF EXISTS mfa_factors_pkey;
 ALTER TABLE IF EXISTS ONLY auth.mfa_factors DROP CONSTRAINT IF EXISTS mfa_factors_last_challenged_at_key;
 ALTER TABLE IF EXISTS ONLY auth.mfa_challenges DROP CONSTRAINT IF EXISTS mfa_challenges_pkey;
@@ -329,9 +410,12 @@ DROP TABLE IF EXISTS realtime.subscription;
 DROP TABLE IF EXISTS realtime.schema_migrations;
 DROP TABLE IF EXISTS realtime.messages;
 DROP TABLE IF EXISTS public.users;
+DROP TABLE IF EXISTS public.registration_email_otps;
+DROP TABLE IF EXISTS public.professional_slot_reservations;
 DROP TABLE IF EXISTS public.professional_qualifications;
 DROP TABLE IF EXISTS public.professional_profiles;
 DROP TABLE IF EXISTS public.professional_availability;
+DROP TABLE IF EXISTS public.payments;
 DROP TABLE IF EXISTS public.newsletter_subscribers;
 DROP TABLE IF EXISTS public.newsletter_rate_limits;
 DROP TABLE IF EXISTS public.newsletter_campaigns;
@@ -340,10 +424,12 @@ DROP TABLE IF EXISTS public.medical_history;
 DROP TABLE IF EXISTS public.medical_documents;
 DROP TABLE IF EXISTS public.insurance;
 DROP TABLE IF EXISTS public.guest_appointments;
+DROP TABLE IF EXISTS public.guest_appointment_prescription_shares;
 DROP TABLE IF EXISTS public.google_meet_events;
 DROP TABLE IF EXISTS public.google_calendar_connections;
 DROP TABLE IF EXISTS public.contact_messages;
 DROP TABLE IF EXISTS public.client_medical_profiles;
+DROP TABLE IF EXISTS public.booking_orders;
 DROP TABLE IF EXISTS public.blog_posts;
 DROP SEQUENCE IF EXISTS public.blog_post_views_id_seq;
 DROP TABLE IF EXISTS public.blog_post_views;
@@ -351,6 +437,7 @@ DROP TABLE IF EXISTS public.blog_post_likes;
 DROP TABLE IF EXISTS public.blog_comments;
 DROP TABLE IF EXISTS public.blog_categories;
 DROP TABLE IF EXISTS public.appointments;
+DROP TABLE IF EXISTS public.app_settings;
 DROP TABLE IF EXISTS public.admin_notifications;
 DROP TABLE IF EXISTS auth.webauthn_credentials;
 DROP TABLE IF EXISTS auth.webauthn_challenges;
@@ -358,6 +445,8 @@ DROP TABLE IF EXISTS auth.users;
 DROP TABLE IF EXISTS auth.sso_providers;
 DROP TABLE IF EXISTS auth.sso_domains;
 DROP TABLE IF EXISTS auth.sessions;
+DROP TABLE IF EXISTS auth.scim_users;
+DROP TABLE IF EXISTS auth.scim_tokens;
 DROP TABLE IF EXISTS auth.schema_migrations;
 DROP TABLE IF EXISTS auth.saml_relay_states;
 DROP TABLE IF EXISTS auth.saml_providers;
@@ -368,6 +457,8 @@ DROP TABLE IF EXISTS auth.oauth_consents;
 DROP TABLE IF EXISTS auth.oauth_clients;
 DROP TABLE IF EXISTS auth.oauth_client_states;
 DROP TABLE IF EXISTS auth.oauth_authorizations;
+DROP TABLE IF EXISTS auth.mfa_recovery_codes;
+DROP TABLE IF EXISTS auth.mfa_recovery_code_sets;
 DROP TABLE IF EXISTS auth.mfa_factors;
 DROP TABLE IF EXISTS auth.mfa_challenges;
 DROP TABLE IF EXISTS auth.mfa_amr_claims;
@@ -402,27 +493,45 @@ DROP FUNCTION IF EXISTS realtime.send(payload jsonb, event text, topic text, pri
 DROP FUNCTION IF EXISTS realtime.quote_wal2json(entity regclass);
 DROP FUNCTION IF EXISTS realtime.list_changes(publication name, slot_name name, max_changes integer, max_record_bytes integer);
 DROP FUNCTION IF EXISTS realtime.is_visible_through_filters(columns realtime.wal_column[], filters realtime.user_defined_filter[]);
+DROP FUNCTION IF EXISTS realtime.check_equality_op(op realtime.equality_op, type_ regtype, val_1 text, val_2 text, negate boolean);
 DROP FUNCTION IF EXISTS realtime.check_equality_op(op realtime.equality_op, type_ regtype, val_1 text, val_2 text);
 DROP FUNCTION IF EXISTS realtime."cast"(val text, type_ regtype);
 DROP FUNCTION IF EXISTS realtime.build_prepared_statement_sql(prepared_statement_name text, entity regclass, columns realtime.wal_column[]);
 DROP FUNCTION IF EXISTS realtime.broadcast_changes(topic_name text, event_name text, operation text, table_name text, table_schema text, new record, old record, level text);
 DROP FUNCTION IF EXISTS realtime.apply_rls(wal jsonb, max_record_bytes integer);
+DROP FUNCTION IF EXISTS public.verify_registration_email_otp(p_email text, p_otp_hash text);
 DROP FUNCTION IF EXISTS public.try_newsletter_rate_limit(p_bucket_key text, p_max_attempts integer, p_window_seconds integer);
 DROP FUNCTION IF EXISTS public.toggle_blog_post_like(p_post_id uuid, p_user_id uuid);
 DROP FUNCTION IF EXISTS public.subscribe_newsletter(p_email text);
 DROP FUNCTION IF EXISTS public.set_newsletter_status(p_email text, p_status text);
 DROP FUNCTION IF EXISTS public.rls_auto_enable();
+DROP FUNCTION IF EXISTS public.reserve_professional_slot(p_professional_id uuid, p_slot_start_at timestamp with time zone);
+DROP FUNCTION IF EXISTS public.release_slot_reservation(p_hold_id uuid);
 DROP FUNCTION IF EXISTS public.refresh_blog_comment_count();
+DROP FUNCTION IF EXISTS public.patch_booking_order_status(p_order_id uuid, p_expected_status text, p_new_status text, p_failure_reason text, p_guest_appointment_id uuid, p_provider_order_id text, p_provider_payment_id text, p_paid_at timestamp with time zone, p_confirmed_at timestamp with time zone);
 DROP FUNCTION IF EXISTS public.increment_blog_post_view(p_post_id uuid, p_viewer_key text);
 DROP FUNCTION IF EXISTS public.handle_new_user();
+DROP FUNCTION IF EXISTS public.get_shared_prescriptions_for_professional_booking(p_guest_appointment_id uuid);
+DROP FUNCTION IF EXISTS public.get_registration_settings();
+DROP FUNCTION IF EXISTS public.get_professional_prescription_share_counts(p_guest_ids uuid[]);
 DROP FUNCTION IF EXISTS public.get_newsletter_status(p_email text);
 DROP FUNCTION IF EXISTS public.get_guest_appointment_confirmation(p_id uuid);
+DROP FUNCTION IF EXISTS public.get_booking_settings();
+DROP FUNCTION IF EXISTS public.finalize_booking_order(p_order_id uuid, p_guest_appointment_id uuid, p_transaction_id text, p_payment_method text);
+DROP FUNCTION IF EXISTS public.expire_stale_slot_reservations();
+DROP FUNCTION IF EXISTS public.expire_stale_booking_orders();
+DROP FUNCTION IF EXISTS public.enforce_prescription_share_limit();
 DROP FUNCTION IF EXISTS public.delete_user_account(p_user_id uuid);
+DROP FUNCTION IF EXISTS public.create_registration_email_otp(p_email text, p_otp_hash text, p_payload jsonb, p_expires_at timestamp with time zone, p_max_attempts integer);
+DROP FUNCTION IF EXISTS public.consume_registration_email_otp(p_email text);
+DROP FUNCTION IF EXISTS public.confirm_slot_reservation(p_hold_id uuid, p_guest_appointment_id uuid);
 DROP FUNCTION IF EXISTS public.blog_posts_enforce_publish_rules();
 DROP FUNCTION IF EXISTS public.blog_comments_enforce_status_rules();
+DROP FUNCTION IF EXISTS public.attach_guest_appointment_prescription_shares(p_guest_appointment_id uuid, p_source_ids uuid[]);
 DROP FUNCTION IF EXISTS public.admin_notify_on_user_insert();
 DROP FUNCTION IF EXISTS public.admin_notify_on_newsletter_change();
 DROP FUNCTION IF EXISTS public.admin_notify_on_guest_appointment_insert();
+DROP FUNCTION IF EXISTS public.admin_create_professional(p_email text, p_password text, p_name text, p_phone text, p_phone_country_code text, p_name_title text, p_specialization text, p_license_number text, p_bio text, p_years_of_experience integer, p_consultation_fee integer, p_is_verified boolean, p_city text);
 DROP FUNCTION IF EXISTS pgbouncer.get_auth(p_usename text);
 DROP FUNCTION IF EXISTS graphql_public.graphql("operationName" text, query text, variables jsonb, extensions jsonb);
 DROP FUNCTION IF EXISTS extensions.set_graphql_placeholder();
@@ -612,7 +721,8 @@ CREATE TYPE auth.factor_status AS ENUM (
 CREATE TYPE auth.factor_type AS ENUM (
     'totp',
     'webauthn',
-    'phone'
+    'phone',
+    'recovery_code'
 );
 
 
@@ -695,7 +805,13 @@ CREATE TYPE realtime.equality_op AS ENUM (
     'lte',
     'gt',
     'gte',
-    'in'
+    'in',
+    'like',
+    'ilike',
+    'is',
+    'match',
+    'imatch',
+    'isdistinct'
 );
 
 
@@ -706,7 +822,8 @@ CREATE TYPE realtime.equality_op AS ENUM (
 CREATE TYPE realtime.user_defined_filter AS (
 	column_name text,
 	op realtime.equality_op,
-	value text
+	value text,
+	negate boolean
 );
 
 
@@ -834,6 +951,7 @@ COMMENT ON FUNCTION auth.uid() IS 'Deprecated. Use auth.jwt() -> ''sub'' instead
 
 CREATE FUNCTION extensions.grant_pg_cron_access() RETURNS event_trigger
     LANGUAGE plpgsql
+    SET search_path TO ''
     AS $$
 BEGIN
   IF EXISTS (
@@ -860,6 +978,7 @@ BEGIN
     grant all privileges on all tables in schema cron to postgres with grant option;
     revoke all on table cron.job from postgres;
     grant select on table cron.job to postgres with grant option;
+    revoke trigger on cron.job_run_details from postgres;
   END IF;
 END;
 $$;
@@ -878,55 +997,45 @@ COMMENT ON FUNCTION extensions.grant_pg_cron_access() IS 'Grants access to pg_cr
 
 CREATE FUNCTION extensions.grant_pg_graphql_access() RETURNS event_trigger
     LANGUAGE plpgsql
+    SET search_path TO ''
     AS $_$
-DECLARE
-    func_is_graphql_resolve bool;
-BEGIN
-    func_is_graphql_resolve = (
-        SELECT n.proname = 'resolve'
-        FROM pg_event_trigger_ddl_commands() AS ev
-        LEFT JOIN pg_catalog.pg_proc AS n
-        ON ev.objid = n.oid
-    );
+begin
+    if not exists (
+        select 1
+        from pg_catalog.pg_event_trigger_ddl_commands() ev
+        join pg_catalog.pg_extension e on ev.objid = e.oid
+        where e.extname = 'pg_graphql'
+    ) then
+        return;
+    end if;
 
-    IF func_is_graphql_resolve
-    THEN
-        -- Update public wrapper to pass all arguments through to the pg_graphql resolve func
-        DROP FUNCTION IF EXISTS graphql_public.graphql;
-        create or replace function graphql_public.graphql(
-            "operationName" text default null,
-            query text default null,
-            variables jsonb default null,
-            extensions jsonb default null
-        )
-            returns jsonb
-            language sql
-        as $$
-            select graphql.resolve(
-                query := query,
-                variables := coalesce(variables, '{}'),
-                "operationName" := "operationName",
-                extensions := extensions
-            );
-        $$;
+    drop function if exists graphql_public.graphql;
+    create or replace function graphql_public.graphql(
+        "operationName" text default null,
+        query text default null,
+        variables jsonb default null,
+        extensions jsonb default null
+    )
+        returns jsonb
+        language sql
+    as $$
+        select graphql.resolve(
+            query := query,
+            variables := coalesce(variables, '{}'),
+            "operationName" := "operationName",
+            extensions := extensions
+        );
+    $$;
 
-        -- This hook executes when `graphql.resolve` is created. That is not necessarily the last
-        -- function in the extension so we need to grant permissions on existing entities AND
-        -- update default permissions to any others that are created after `graphql.resolve`
-        grant usage on schema graphql to postgres, anon, authenticated, service_role;
-        grant select on all tables in schema graphql to postgres, anon, authenticated, service_role;
-        grant execute on all functions in schema graphql to postgres, anon, authenticated, service_role;
-        grant all on all sequences in schema graphql to postgres, anon, authenticated, service_role;
-        alter default privileges in schema graphql grant all on tables to postgres, anon, authenticated, service_role;
-        alter default privileges in schema graphql grant all on functions to postgres, anon, authenticated, service_role;
-        alter default privileges in schema graphql grant all on sequences to postgres, anon, authenticated, service_role;
+    -- Attach the wrapper to the extension so DROP EXTENSION cascades to it,
+    -- which in turn triggers set_graphql_placeholder to reinstall the "not enabled" stub.
+    alter extension pg_graphql add function graphql_public.graphql(text, text, jsonb, jsonb);
 
-        -- Allow postgres role to allow granting usage on graphql and graphql_public schemas to custom roles
-        grant usage on schema graphql_public to postgres with grant option;
-        grant usage on schema graphql to postgres with grant option;
-    END IF;
-
-END;
+    grant usage on schema graphql to postgres, anon, authenticated, service_role;
+    grant execute on function graphql.resolve to postgres, anon, authenticated, service_role;
+    grant usage on schema graphql to postgres with grant option;
+    grant usage on schema graphql_public to postgres with grant option;
+end;
 $_$;
 
 
@@ -943,6 +1052,7 @@ COMMENT ON FUNCTION extensions.grant_pg_graphql_access() IS 'Grants access to pg
 
 CREATE FUNCTION extensions.grant_pg_net_access() RETURNS event_trigger
     LANGUAGE plpgsql
+    SET search_path TO ''
     AS $$
 BEGIN
   IF EXISTS (
@@ -969,7 +1079,7 @@ BEGIN
       WHERE extname = 'pg_net'
       -- all versions in use on existing projects as of 2025-02-20
       -- version 0.12.0 onwards don't need these applied
-      AND extversion IN ('0.2', '0.6', '0.7', '0.7.1', '0.8', '0.10.0', '0.11.0')
+      AND extversion IN ('0.2', '0.6', '0.7', '0.7.1', '0.8.0', '0.10.0', '0.11.0')
     ) THEN
       ALTER function net.http_get(url text, params jsonb, headers jsonb, timeout_milliseconds integer) SECURITY DEFINER;
       ALTER function net.http_post(url text, body jsonb, params jsonb, headers jsonb, timeout_milliseconds integer) SECURITY DEFINER;
@@ -1001,6 +1111,7 @@ COMMENT ON FUNCTION extensions.grant_pg_net_access() IS 'Grants access to pg_net
 
 CREATE FUNCTION extensions.pgrst_ddl_watch() RETURNS event_trigger
     LANGUAGE plpgsql
+    SET search_path TO ''
     AS $$
 DECLARE
   cmd record;
@@ -1034,6 +1145,7 @@ END; $$;
 
 CREATE FUNCTION extensions.pgrst_drop_watch() RETURNS event_trigger
     LANGUAGE plpgsql
+    SET search_path TO ''
     AS $$
 DECLARE
   obj record;
@@ -1065,6 +1177,7 @@ END; $$;
 
 CREATE FUNCTION extensions.set_graphql_placeholder() RETURNS event_trigger
     LANGUAGE plpgsql
+    SET search_path TO ''
     AS $_$
     DECLARE
     graphql_is_dropped bool;
@@ -1085,6 +1198,7 @@ CREATE FUNCTION extensions.set_graphql_placeholder() RETURNS event_trigger
         )
             returns jsonb
             language plpgsql
+            set search_path to ''
         as $$
             DECLARE
                 server_version float;
@@ -1178,6 +1292,122 @@ CREATE FUNCTION pgbouncer.get_auth(p_usename text) RETURNS TABLE(username text, 
       WHERE rolname=$1 and rolcanlogin;
   END;
   $_$;
+
+
+--
+-- Name: admin_create_professional(text, text, text, text, text, text, text, text, text, integer, integer, boolean, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.admin_create_professional(p_email text, p_password text, p_name text, p_phone text DEFAULT NULL::text, p_phone_country_code text DEFAULT NULL::text, p_name_title text DEFAULT NULL::text, p_specialization text DEFAULT NULL::text, p_license_number text DEFAULT NULL::text, p_bio text DEFAULT NULL::text, p_years_of_experience integer DEFAULT NULL::integer, p_consultation_fee integer DEFAULT NULL::integer, p_is_verified boolean DEFAULT false, p_city text DEFAULT NULL::text) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'auth', 'public', 'extensions'
+    AS $$
+DECLARE
+  v_caller_role TEXT;
+  v_user_id UUID := gen_random_uuid();
+  v_email TEXT := lower(trim(p_email));
+  v_now TIMESTAMPTZ := now();
+  v_meta JSONB;
+BEGIN
+  -- AuthZ: only admins may call this.
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Not authenticated' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT role INTO v_caller_role FROM public.users WHERE id = auth.uid();
+  IF v_caller_role IS DISTINCT FROM 'admin' THEN
+    RAISE EXCEPTION 'Admin access required' USING ERRCODE = '42501';
+  END IF;
+
+  -- Validation.
+  IF v_email IS NULL OR v_email = '' THEN
+    RAISE EXCEPTION 'Email is required' USING ERRCODE = '22023';
+  END IF;
+  IF p_password IS NULL OR length(p_password) < 8 THEN
+    RAISE EXCEPTION 'Password must be at least 8 characters' USING ERRCODE = '22023';
+  END IF;
+  IF coalesce(trim(p_name), '') = '' THEN
+    RAISE EXCEPTION 'Name is required' USING ERRCODE = '22023';
+  END IF;
+  IF coalesce(trim(p_specialization), '') = '' THEN
+    RAISE EXCEPTION 'Specialization is required' USING ERRCODE = '22023';
+  END IF;
+  IF coalesce(trim(p_license_number), '') = '' THEN
+    RAISE EXCEPTION 'License number is required' USING ERRCODE = '22023';
+  END IF;
+
+  -- Duplicate guard (case-insensitive).
+  IF EXISTS (SELECT 1 FROM auth.users WHERE lower(email) = v_email) THEN
+    RAISE EXCEPTION 'An account with this email already exists' USING ERRCODE = '23505';
+  END IF;
+
+  v_meta := jsonb_build_object(
+    'sub', v_user_id::text,
+    'name', p_name,
+    'role', 'professional',
+    'email', v_email,
+    'email_verified', true,
+    'phone_verified', false
+  );
+  IF coalesce(trim(p_name_title), '') <> '' THEN
+    v_meta := v_meta || jsonb_build_object('name_title', trim(p_name_title));
+  END IF;
+
+  -- 1. Auth user (email pre-confirmed so they can log in immediately).
+  INSERT INTO auth.users (
+    instance_id, id, aud, role, email, encrypted_password,
+    email_confirmed_at, raw_app_meta_data, raw_user_meta_data,
+    created_at, updated_at, is_super_admin, is_anonymous
+  ) VALUES (
+    '00000000-0000-0000-0000-000000000000', v_user_id, 'authenticated', 'authenticated',
+    v_email, extensions.crypt(p_password, extensions.gen_salt('bf')),
+    v_now,
+    '{"provider":"email","providers":["email"]}'::jsonb,
+    v_meta,
+    v_now, v_now, false, false
+  );
+
+  -- 2. Identity row (GoTrue requires this for email/password sign-in).
+  INSERT INTO auth.identities (
+    provider_id, user_id, identity_data, provider,
+    last_sign_in_at, created_at, updated_at
+  ) VALUES (
+    v_user_id::text, v_user_id, v_meta, 'email',
+    v_now, v_now, v_now
+  );
+
+  -- 3. Mirror into public.users (the on_auth_user_created trigger also fires;
+  --    ON CONFLICT keeps this safe and fills phone columns the trigger omits).
+  INSERT INTO public.users (id, name, email, role, phone, phone_country_code, created_at, updated_at)
+  VALUES (
+    v_user_id, p_name, v_email, 'professional',
+    nullif(trim(coalesce(p_phone, '')), ''),
+    nullif(trim(coalesce(p_phone_country_code, '')), ''),
+    v_now, v_now
+  )
+  ON CONFLICT (id) DO UPDATE
+    SET name = EXCLUDED.name,
+        role = 'professional',
+        phone = EXCLUDED.phone,
+        phone_country_code = EXCLUDED.phone_country_code,
+        updated_at = v_now;
+
+  -- 4. Professional profile.
+  INSERT INTO public.professional_profiles (
+    user_id, specialization, license_number, bio, name_title,
+    years_of_experience, consultation_fee, is_verified, city, created_at, updated_at
+  ) VALUES (
+    v_user_id, p_specialization, p_license_number,
+    nullif(trim(coalesce(p_bio, '')), ''),
+    nullif(trim(coalesce(p_name_title, '')), ''),
+    p_years_of_experience, p_consultation_fee, coalesce(p_is_verified, false),
+    nullif(trim(coalesce(p_city, '')), ''),
+    v_now, v_now
+  );
+
+  RETURN v_user_id;
+END;
+$$;
 
 
 --
@@ -1300,6 +1530,109 @@ $$;
 
 
 --
+-- Name: attach_guest_appointment_prescription_shares(uuid, uuid[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.attach_guest_appointment_prescription_shares(p_guest_appointment_id uuid, p_source_ids uuid[]) RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_account_email text;
+  v_booking_email text;
+  src_id uuid;
+  v_count int;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Not authenticated';
+  END IF;
+
+  IF p_source_ids IS NULL OR array_length(p_source_ids, 1) IS NULL THEN
+    RAISE EXCEPTION 'No prescriptions selected';
+  END IF;
+
+  IF array_length(p_source_ids, 1) > 5 THEN
+    RAISE EXCEPTION 'Maximum 5 prescriptions can be shared per booking';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.guest_appointments ga
+    WHERE ga.id = p_guest_appointment_id
+      AND ga.created_by = v_uid
+  ) THEN
+    RAISE EXCEPTION 'Booking not found or not owned by you';
+  END IF;
+
+  SELECT lower(btrim(ga.email))
+  INTO v_booking_email
+  FROM public.guest_appointments ga
+  WHERE ga.id = p_guest_appointment_id;
+
+  SELECT lower(btrim(COALESCE(u.email, au.email)))
+  INTO v_account_email
+  FROM auth.users au
+  LEFT JOIN public.users u ON u.id = au.id
+  WHERE au.id = v_uid;
+
+  FOREACH src_id IN ARRAY p_source_ids LOOP
+    IF src_id = p_guest_appointment_id THEN
+      RAISE EXCEPTION 'Cannot share a prescription from the same booking';
+    END IF;
+
+    IF NOT EXISTS (
+      SELECT 1 FROM public.guest_appointments src
+      WHERE src.id = src_id
+        AND src.prescription_html IS NOT NULL
+        AND btrim(src.prescription_html) <> ''
+        AND (
+          src.created_by = v_uid
+          OR (
+            src.email IS NOT NULL
+            AND (
+              (v_account_email IS NOT NULL AND lower(btrim(src.email)) = v_account_email)
+              OR (v_booking_email IS NOT NULL AND lower(btrim(src.email)) = v_booking_email)
+            )
+          )
+        )
+    ) THEN
+      RAISE EXCEPTION 'One or more selected prescriptions are not available to share';
+    END IF;
+  END LOOP;
+
+  FOREACH src_id IN ARRAY p_source_ids LOOP
+    INSERT INTO public.guest_appointment_prescription_shares (
+      guest_appointment_id,
+      source_guest_appointment_id,
+      created_by
+    ) VALUES (
+      p_guest_appointment_id,
+      src_id,
+      v_uid
+    )
+    ON CONFLICT (guest_appointment_id, source_guest_appointment_id) DO NOTHING;
+  END LOOP;
+
+  SELECT COUNT(*)
+  INTO v_count
+  FROM public.guest_appointment_prescription_shares
+  WHERE guest_appointment_id = p_guest_appointment_id;
+
+  IF v_count > 5 THEN
+    RAISE EXCEPTION 'Maximum 5 prescriptions can be shared per booking';
+  END IF;
+
+  UPDATE public.guest_appointments
+  SET prescription_share_consent = true
+  WHERE id = p_guest_appointment_id
+    AND created_by = v_uid;
+
+  RETURN TRUE;
+END;
+$$;
+
+
+--
 -- Name: blog_comments_enforce_status_rules(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1380,6 +1713,126 @@ $$;
 
 
 --
+-- Name: confirm_slot_reservation(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.confirm_slot_reservation(p_hold_id uuid, p_guest_appointment_id uuid) RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_meeting_minutes INT;
+  v_row RECORD;
+BEGIN
+  IF v_uid IS NULL THEN RETURN FALSE; END IF;
+
+  v_meeting_minutes := GREATEST(30, LEAST(60, COALESCE((public.get_booking_settings()->>'meeting_duration_minutes')::INT, 60)));
+  IF v_meeting_minutes NOT IN (30, 40, 50, 60) THEN
+    v_meeting_minutes := 60;
+  END IF;
+
+  SELECT * INTO v_row
+    FROM public.professional_slot_reservations
+   WHERE id = p_hold_id
+     AND held_by_user_id = v_uid
+     AND status = 'held'
+     AND expires_at >= NOW()
+   FOR UPDATE;
+
+  IF v_row.id IS NULL THEN RETURN FALSE; END IF;
+
+  UPDATE public.professional_slot_reservations
+     SET status = 'confirmed',
+         meeting_duration_minutes = v_meeting_minutes,
+         meeting_end_at = slot_start_at + (v_meeting_minutes || ' minutes')::INTERVAL,
+         guest_appointment_id = p_guest_appointment_id,
+         expires_at = slot_end_at,
+         updated_at = NOW()
+   WHERE id = p_hold_id;
+
+  RETURN TRUE;
+END;
+$$;
+
+
+--
+-- Name: consume_registration_email_otp(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.consume_registration_email_otp(p_email text) RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+DECLARE
+  v_email TEXT;
+  v_consumed BOOLEAN := FALSE;
+BEGIN
+  v_email := lower(trim(coalesce(p_email, '')));
+
+  UPDATE public.registration_email_otps
+     SET consumed_at = NOW()
+   WHERE id = (
+     SELECT id
+       FROM public.registration_email_otps
+      WHERE lower(trim(email)) = v_email
+        AND verified_at IS NOT NULL
+        AND consumed_at IS NULL
+      ORDER BY created_at DESC
+      LIMIT 1
+   )
+   RETURNING TRUE INTO v_consumed;
+
+  RETURN coalesce(v_consumed, FALSE);
+END;
+$$;
+
+
+--
+-- Name: create_registration_email_otp(text, text, jsonb, timestamp with time zone, integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.create_registration_email_otp(p_email text, p_otp_hash text, p_payload jsonb, p_expires_at timestamp with time zone, p_max_attempts integer DEFAULT 5) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+DECLARE
+  v_email TEXT;
+  v_id UUID;
+BEGIN
+  v_email := lower(trim(coalesce(p_email, '')));
+  IF length(v_email) < 3 OR length(v_email) > 320 THEN
+    RAISE EXCEPTION 'Invalid email' USING ERRCODE = '22023';
+  END IF;
+  IF p_otp_hash IS NULL OR length(trim(p_otp_hash)) < 32 THEN
+    RAISE EXCEPTION 'Invalid otp hash' USING ERRCODE = '22023';
+  END IF;
+  IF p_expires_at IS NULL OR p_expires_at <= NOW() THEN
+    RAISE EXCEPTION 'Invalid expiry' USING ERRCODE = '22023';
+  END IF;
+
+  UPDATE public.registration_email_otps
+     SET consumed_at = NOW()
+   WHERE lower(trim(email)) = v_email
+     AND consumed_at IS NULL
+     AND verified_at IS NULL;
+
+  INSERT INTO public.registration_email_otps (email, otp_hash, payload, expires_at, max_attempts)
+  VALUES (
+    v_email,
+    p_otp_hash,
+    coalesce(p_payload, '{}'::jsonb),
+    p_expires_at,
+    greatest(coalesce(p_max_attempts, 5), 1)
+  )
+  RETURNING id INTO v_id;
+
+  RETURN v_id;
+END;
+$$;
+
+
+--
 -- Name: delete_user_account(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1413,6 +1866,161 @@ BEGIN
     DELETE FROM public.users WHERE id = p_user_id;
   END IF;
 END;
+$$;
+
+
+--
+-- Name: enforce_prescription_share_limit(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.enforce_prescription_share_limit() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF (SELECT COUNT(*) FROM public.guest_appointment_prescription_shares
+      WHERE guest_appointment_id = NEW.guest_appointment_id) >= 5 THEN
+    RAISE EXCEPTION 'Maximum 5 prescriptions can be shared per booking';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+
+--
+-- Name: expire_stale_booking_orders(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.expire_stale_booking_orders() RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+DECLARE
+  v_count INTEGER;
+BEGIN
+  UPDATE public.professional_slot_reservations r
+     SET status = 'expired',
+         updated_at = NOW()
+   WHERE r.status = 'held'
+     AND r.booking_order_id IN (
+       SELECT id FROM public.booking_orders
+        WHERE status = 'pending' AND expires_at < NOW()
+     );
+
+  UPDATE public.booking_orders
+     SET status = 'failed',
+         failure_reason = 'expired',
+         updated_at = NOW()
+   WHERE status = 'pending'
+     AND expires_at < NOW();
+
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+  RETURN v_count;
+END;
+$$;
+
+
+--
+-- Name: expire_stale_slot_reservations(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.expire_stale_slot_reservations() RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+DECLARE
+  v_count INTEGER;
+BEGIN
+  UPDATE public.professional_slot_reservations
+     SET status = 'expired',
+         updated_at = NOW()
+   WHERE status = 'held'
+     AND expires_at < NOW();
+
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+  RETURN v_count;
+END;
+$$;
+
+
+--
+-- Name: finalize_booking_order(uuid, uuid, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.finalize_booking_order(p_order_id uuid, p_guest_appointment_id uuid, p_transaction_id text DEFAULT NULL::text, p_payment_method text DEFAULT 'mock'::text) RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_row public.booking_orders%ROWTYPE;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Not authenticated';
+  END IF;
+
+  SELECT *
+    INTO v_row
+    FROM public.booking_orders
+   WHERE id = p_order_id
+   FOR UPDATE;
+
+  IF v_row.id IS NULL OR v_row.user_id IS DISTINCT FROM v_uid THEN
+    RAISE EXCEPTION 'Forbidden';
+  END IF;
+
+  IF v_row.status IS DISTINCT FROM 'processing' THEN
+    RETURN FALSE;
+  END IF;
+
+  IF v_row.guest_appointment_id IS DISTINCT FROM p_guest_appointment_id THEN
+    RAISE EXCEPTION 'Appointment mismatch';
+  END IF;
+
+  IF v_row.amount_paise > 0 THEN
+    INSERT INTO public.payments (
+      booking_order_id,
+      guest_appointment_id,
+      client_id,
+      professional_id,
+      amount,
+      status,
+      payment_method,
+      transaction_id
+    ) VALUES (
+      v_row.id,
+      p_guest_appointment_id,
+      v_row.user_id,
+      v_row.professional_id,
+      v_row.amount_paise,
+      'completed',
+      COALESCE(p_payment_method, 'mock'),
+      p_transaction_id
+    );
+  END IF;
+
+  UPDATE public.booking_orders
+     SET status = 'confirmed',
+         confirmed_at = NOW(),
+         updated_at = NOW()
+   WHERE id = p_order_id;
+
+  RETURN TRUE;
+END;
+$$;
+
+
+--
+-- Name: get_booking_settings(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.get_booking_settings() RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  SELECT COALESCE(
+    (SELECT value FROM public.app_settings WHERE key = 'booking'),
+    '{"slot_hold_minutes": 10, "meeting_duration_minutes": 60, "booking_advance_weeks": 2}'::jsonb
+  );
 $$;
 
 
@@ -1457,6 +2065,115 @@ BEGIN
    WHERE lower(email) = lower(trim(p_email))
    LIMIT 1;
   RETURN v_status;
+END;
+$$;
+
+
+--
+-- Name: get_professional_prescription_share_counts(uuid[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.get_professional_prescription_share_counts(p_guest_ids uuid[] DEFAULT NULL::uuid[]) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_result jsonb;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Not authenticated';
+  END IF;
+
+  SELECT COALESCE(
+    jsonb_object_agg(t.guest_appointment_id::text, t.share_count),
+    '{}'::jsonb
+  )
+  INTO v_result
+  FROM (
+    SELECT s.guest_appointment_id, COUNT(*)::int AS share_count
+    FROM public.guest_appointment_prescription_shares s
+    INNER JOIN public.guest_appointments ga ON ga.id = s.guest_appointment_id
+    WHERE ga.professional_id = v_uid
+      AND (
+        p_guest_ids IS NULL
+        OR cardinality(p_guest_ids) = 0
+        OR s.guest_appointment_id = ANY(p_guest_ids)
+      )
+    GROUP BY s.guest_appointment_id
+  ) t;
+
+  RETURN v_result;
+END;
+$$;
+
+
+--
+-- Name: get_registration_settings(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.get_registration_settings() RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  SELECT COALESCE(
+    (SELECT value FROM public.app_settings WHERE key = 'registration'),
+    '{"email_otp_enabled": false, "otp_max_attempts": 5, "resend_cooldown_seconds": 60}'::jsonb
+  );
+$$;
+
+
+--
+-- Name: get_shared_prescriptions_for_professional_booking(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.get_shared_prescriptions_for_professional_booking(p_guest_appointment_id uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_prof uuid;
+  v_result jsonb;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Not authenticated';
+  END IF;
+
+  SELECT ga.professional_id
+  INTO v_prof
+  FROM public.guest_appointments ga
+  WHERE ga.id = p_guest_appointment_id;
+
+  IF v_prof IS NULL OR v_prof <> v_uid THEN
+    RAISE EXCEPTION 'You are not allowed to view shared prescriptions for this consultation';
+  END IF;
+
+  SELECT COALESCE(
+    jsonb_agg(
+      jsonb_build_object(
+        'id', s.id,
+        'sourceGuestAppointmentId', s.source_guest_appointment_id,
+        'category', src.category,
+        'appointmentDate', src.appointment_date,
+        'appointmentTime', src.appointment_time,
+        'prescriptionUpdatedAt', src.prescription_updated_at,
+        'prescriptionHtml', src.prescription_html,
+        'consentedAt', s.consented_at,
+        'professionalId', src.professional_id
+      )
+      ORDER BY s.consented_at ASC
+    ),
+    '[]'::jsonb
+  )
+  INTO v_result
+  FROM public.guest_appointment_prescription_shares s
+  INNER JOIN public.guest_appointments src ON src.id = s.source_guest_appointment_id
+  WHERE s.guest_appointment_id = p_guest_appointment_id
+    AND src.prescription_html IS NOT NULL
+    AND btrim(src.prescription_html) <> '';
+
+  RETURN v_result;
 END;
 $$;
 
@@ -1528,6 +2245,40 @@ $$;
 
 
 --
+-- Name: patch_booking_order_status(uuid, text, text, text, uuid, text, text, timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.patch_booking_order_status(p_order_id uuid, p_expected_status text, p_new_status text, p_failure_reason text DEFAULT NULL::text, p_guest_appointment_id uuid DEFAULT NULL::uuid, p_provider_order_id text DEFAULT NULL::text, p_provider_payment_id text DEFAULT NULL::text, p_paid_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_confirmed_at timestamp with time zone DEFAULT NULL::timestamp with time zone) RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_user_id UUID;
+  v_current TEXT;
+BEGIN
+  IF v_uid IS NULL THEN RAISE EXCEPTION 'Not authenticated'; END IF;
+  SELECT user_id, status INTO v_user_id, v_current
+    FROM public.booking_orders WHERE id = p_order_id FOR UPDATE;
+  IF v_user_id IS NULL THEN RETURN FALSE; END IF;
+  IF v_user_id IS DISTINCT FROM v_uid THEN RAISE EXCEPTION 'Forbidden'; END IF;
+  IF v_current IS DISTINCT FROM p_expected_status THEN RETURN FALSE; END IF;
+  UPDATE public.booking_orders
+     SET status = p_new_status,
+         failure_reason = p_failure_reason,
+         guest_appointment_id = COALESCE(p_guest_appointment_id, guest_appointment_id),
+         provider_order_id = COALESCE(p_provider_order_id, provider_order_id),
+         provider_payment_id = COALESCE(p_provider_payment_id, provider_payment_id),
+         paid_at = COALESCE(p_paid_at, paid_at),
+         confirmed_at = COALESCE(p_confirmed_at, confirmed_at),
+         updated_at = NOW()
+   WHERE id = p_order_id;
+  RETURN TRUE;
+END;
+$$;
+
+
+--
 -- Name: refresh_blog_comment_count(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1546,6 +2297,120 @@ BEGIN
      )
    WHERE id = v_post_id;
   RETURN COALESCE(NEW, OLD);
+END;
+$$;
+
+
+--
+-- Name: release_slot_reservation(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.release_slot_reservation(p_hold_id uuid) RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_updated INTEGER;
+BEGIN
+  IF v_uid IS NULL THEN RETURN FALSE; END IF;
+
+  UPDATE public.professional_slot_reservations
+     SET status = 'released',
+         updated_at = NOW()
+   WHERE id = p_hold_id
+     AND held_by_user_id = v_uid
+     AND status = 'held';
+
+  GET DIAGNOSTICS v_updated = ROW_COUNT;
+  RETURN v_updated > 0;
+END;
+$$;
+
+
+--
+-- Name: reserve_professional_slot(uuid, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.reserve_professional_slot(p_professional_id uuid, p_slot_start_at timestamp with time zone) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_hold_minutes INT;
+  v_slot_end TIMESTAMPTZ;
+  v_local_start TIME;
+  v_day_of_week INT;
+  v_avail RECORD;
+  v_hold_id UUID;
+  v_expires_at TIMESTAMPTZ;
+BEGIN
+  IF v_uid IS NULL THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Not authenticated');
+  END IF;
+
+  PERFORM public.expire_stale_slot_reservations();
+
+  v_hold_minutes := GREATEST(5, LEAST(30, COALESCE((public.get_booking_settings()->>'slot_hold_minutes')::INT, 10)));
+  v_slot_end := p_slot_start_at + INTERVAL '1 hour';
+  v_expires_at := NOW() + (v_hold_minutes || ' minutes')::INTERVAL;
+
+  IF EXTRACT(MINUTE FROM p_slot_start_at AT TIME ZONE 'Asia/Kolkata')::INT <> 0
+     OR EXTRACT(SECOND FROM p_slot_start_at AT TIME ZONE 'Asia/Kolkata')::INT <> 0 THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Slots must start on the hour.');
+  END IF;
+
+  IF p_slot_start_at < NOW() THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'This slot is in the past.');
+  END IF;
+
+  v_day_of_week := EXTRACT(DOW FROM p_slot_start_at AT TIME ZONE 'Asia/Kolkata')::INT;
+  v_local_start := (p_slot_start_at AT TIME ZONE 'Asia/Kolkata')::TIME;
+
+  SELECT start_time, end_time, is_available
+    INTO v_avail
+    FROM public.professional_availability
+   WHERE professional_id = p_professional_id
+     AND day_of_week = v_day_of_week
+   LIMIT 1;
+
+  IF v_avail IS NULL OR v_avail.is_available IS NOT TRUE THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Professional is not available on this day.');
+  END IF;
+
+  IF v_local_start < v_avail.start_time::TIME
+     OR (v_local_start + INTERVAL '1 hour')::TIME > v_avail.end_time::TIME THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'This slot is outside working hours.');
+  END IF;
+
+  UPDATE public.professional_slot_reservations
+     SET status = 'released',
+         updated_at = NOW()
+   WHERE held_by_user_id = v_uid
+     AND professional_id = p_professional_id
+     AND status = 'held';
+
+  BEGIN
+    INSERT INTO public.professional_slot_reservations (
+      professional_id, slot_start_at, slot_end_at, status,
+      held_by_user_id, expires_at
+    ) VALUES (
+      p_professional_id, p_slot_start_at, v_slot_end, 'held',
+      v_uid, v_expires_at
+    )
+    RETURNING id INTO v_hold_id;
+  EXCEPTION WHEN unique_violation THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'This slot was just booked by someone else.');
+  END;
+
+  RETURN jsonb_build_object(
+    'ok', true,
+    'hold_id', v_hold_id,
+    'expires_at', v_expires_at,
+    'slot_start_at', p_slot_start_at,
+    'slot_end_at', v_slot_end
+  );
 END;
 $$;
 
@@ -1743,6 +2608,63 @@ BEGIN
    WHERE bucket_key = p_bucket_key;
 
   RETURN TRUE;
+END;
+$$;
+
+
+--
+-- Name: verify_registration_email_otp(text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.verify_registration_email_otp(p_email text, p_otp_hash text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+DECLARE
+  v_email TEXT;
+  v_row public.registration_email_otps%ROWTYPE;
+BEGIN
+  v_email := lower(trim(coalesce(p_email, '')));
+  IF length(v_email) < 3 THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'invalid');
+  END IF;
+  IF p_otp_hash IS NULL OR length(trim(p_otp_hash)) < 32 THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'invalid');
+  END IF;
+
+  SELECT *
+    INTO v_row
+    FROM public.registration_email_otps
+   WHERE lower(trim(email)) = v_email
+     AND consumed_at IS NULL
+     AND verified_at IS NULL
+   ORDER BY created_at DESC
+   LIMIT 1;
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'not_found');
+  END IF;
+
+  IF v_row.expires_at <= NOW() THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'expired');
+  END IF;
+
+  IF v_row.attempts >= v_row.max_attempts THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'locked');
+  END IF;
+
+  IF v_row.otp_hash IS DISTINCT FROM p_otp_hash THEN
+    UPDATE public.registration_email_otps
+       SET attempts = attempts + 1
+     WHERE id = v_row.id;
+    RETURN jsonb_build_object('ok', false, 'reason', 'invalid');
+  END IF;
+
+  UPDATE public.registration_email_otps
+     SET verified_at = NOW()
+   WHERE id = v_row.id;
+
+  RETURN jsonb_build_object('ok', true, 'payload', v_row.payload);
 END;
 $$;
 
@@ -1973,6 +2895,18 @@ begin
 
                     execute 'execute walrus_rls_stmt' into subscription_has_access;
 
+                    -- Reset the role on every FOR..LOOP batch execution.
+                    -- The first batch of 10 rows is pre-fetched using the current connection role (PG internal behaviour)
+                    -- then we have to reset it again otherwise it would use the role defined in the `set_config` above
+                    -- to fetch the remaining rows when rows>10, which could be a user-defined role that lacks execution grants.
+                    -- The flow is:
+                    --   1. run batch with conn role
+                    --   2. set_config working_role
+                    --   3. execute walrus
+                    --   4. reset role (revert)
+                    --   5. repeat
+                    perform set_config('role', null, true);
+
                     if subscription_has_access then
                         visible_role_sub_ids = visible_role_sub_ids || subscription_id;
                     end if;
@@ -2198,36 +3132,108 @@ $$;
 CREATE FUNCTION realtime.check_equality_op(op realtime.equality_op, type_ regtype, val_1 text, val_2 text) RETURNS boolean
     LANGUAGE plpgsql IMMUTABLE
     AS $$
-      /*
-      Casts *val_1* and *val_2* as type *type_* and check the *op* condition for truthiness
-      */
-      declare
-          op_symbol text = (
-              case
-                  when op = 'eq' then '='
-                  when op = 'neq' then '!='
-                  when op = 'lt' then '<'
-                  when op = 'lte' then '<='
-                  when op = 'gt' then '>'
-                  when op = 'gte' then '>='
-                  when op = 'in' then '= any'
-                  else 'UNKNOWN OP'
-              end
-          );
-          res boolean;
-      begin
-          execute format(
-              'select %L::'|| type_::text || ' ' || op_symbol
-              || ' ( %L::'
-              || (
-                  case
-                      when op = 'in' then type_::text || '[]'
-                      else type_::text end
-              )
-              || ')', val_1, val_2) into res;
-          return res;
-      end;
-      $$;
+/*
+Casts *val_1* and *val_2* as type *type_* and check the *op* condition for truthiness
+*/
+declare
+    op_symbol text = (
+        case
+            when op = 'eq' then '='
+            when op = 'neq' then '!='
+            when op = 'lt' then '<'
+            when op = 'lte' then '<='
+            when op = 'gt' then '>'
+            when op = 'gte' then '>='
+            when op = 'in' then '= any'
+            else 'UNKNOWN OP'
+        end
+    );
+    res boolean;
+begin
+    execute format(
+        'select %L::'|| type_::text || ' ' || op_symbol
+        || ' ( %L::'
+        || (
+            case
+                when op = 'in' then type_::text || '[]'
+                else type_::text end
+        )
+        || ')', val_1, val_2) into res;
+    return res;
+end;
+$$;
+
+
+--
+-- Name: check_equality_op(realtime.equality_op, regtype, text, text, boolean); Type: FUNCTION; Schema: realtime; Owner: -
+--
+
+CREATE FUNCTION realtime.check_equality_op(op realtime.equality_op, type_ regtype, val_1 text, val_2 text, negate boolean) RETURNS boolean
+    LANGUAGE plpgsql STABLE
+    AS $$
+declare
+    op_symbol text;
+    res boolean;
+begin
+    -- IS DISTINCT FROM / IS NOT DISTINCT FROM: infix, both sides typed literals
+    if op = 'isdistinct' then
+        execute format(
+            'select %L::%s %s %L::%s',
+            val_1,
+            type_::text,
+            case when negate then 'IS NOT DISTINCT FROM' else 'IS DISTINCT FROM' end,
+            val_2,
+            type_::text
+        ) into res;
+        return res;
+    end if;
+
+    -- IS requires a keyword RHS (NULL, TRUE, FALSE, UNKNOWN), not a typed literal
+    if op = 'is' then
+        if val_2 not in ('null', 'true', 'false', 'unknown') then
+            raise exception 'invalid value for is filter: must be null, true, false, or unknown';
+        end if;
+        execute format(
+            'select %L::%s %s %s',
+            val_1,
+            type_::text,
+            case when negate then 'IS NOT' else 'IS' end,
+            upper(val_2)
+        ) into res;
+        return res;
+    end if;
+
+    op_symbol = case
+        when op = 'eq'    then '='
+        when op = 'neq'   then '!='
+        when op = 'lt'    then '<'
+        when op = 'lte'   then '<='
+        when op = 'gt'    then '>'
+        when op = 'gte'   then '>='
+        when op = 'in'    then '= any'
+        when op = 'like'   then 'LIKE'
+        when op = 'ilike'  then 'ILIKE'
+        when op = 'match'  then '~'
+        when op = 'imatch' then '~*'
+        else null
+    end;
+
+    if op_symbol is null then
+        raise exception 'unsupported equality operator: %', op::text;
+    end if;
+
+    execute format(
+        'select %L::%s %s (%L::%s)',
+        val_1,
+        type_::text,
+        op_symbol,
+        val_2,
+        case when op = 'in' then type_::text || '[]' else type_::text end
+    ) into res;
+
+    return case when negate then not res else res end;
+end;
+$$;
 
 
 --
@@ -2235,35 +3241,29 @@ CREATE FUNCTION realtime.check_equality_op(op realtime.equality_op, type_ regtyp
 --
 
 CREATE FUNCTION realtime.is_visible_through_filters(columns realtime.wal_column[], filters realtime.user_defined_filter[]) RETURNS boolean
-    LANGUAGE sql IMMUTABLE
-    AS $_$
-    /*
-    Should the record be visible (true) or filtered out (false) after *filters* are applied
-    */
-        select
-            -- Default to allowed when no filters present
-            $2 is null -- no filters. this should not happen because subscriptions has a default
-            or array_length($2, 1) is null -- array length of an empty array is null
-            or bool_and(
-                coalesce(
-                    realtime.check_equality_op(
-                        op:=f.op,
-                        type_:=coalesce(
-                            col.type_oid::regtype, -- null when wal2json version <= 2.4
-                            col.type_name::regtype
-                        ),
-                        -- cast jsonb to text
-                        val_1:=col.value #>> '{}',
-                        val_2:=f.value
-                    ),
-                    false -- if null, filter does not match
-                )
-            )
-        from
-            unnest(filters) f
-            join unnest(columns) col
-                on f.column_name = col.name;
-    $_$;
+    LANGUAGE sql STABLE
+    AS $$
+    select
+        filters is null
+        or array_length(filters, 1) is null
+        or coalesce(
+            count(col.name) = count(1)
+            and sum(
+                realtime.check_equality_op(
+                    op:=f.op,
+                    type_:=coalesce(col.type_oid::regtype, col.type_name::regtype),
+                    val_1:=col.value #>> '{}',
+                    val_2:=f.value,
+                    negate:=coalesce(f.negate, false)
+                )::int
+            ) filter (where col.name is not null) = count(col.name),
+            false
+        )
+    from
+        unnest(filters) f
+        left join unnest(columns) col
+            on f.column_name = col.name;
+$$;
 
 
 --
@@ -2365,7 +3365,6 @@ DECLARE
   final_payload jsonb;
 BEGIN
   BEGIN
-    -- Generate a new UUID for the id
     generated_id := gen_random_uuid();
 
     -- Check if payload has an 'id' key, if not, add the generated UUID
@@ -2378,13 +3377,11 @@ BEGIN
     -- Set the topic configuration
     EXECUTE format('SET LOCAL realtime.topic TO %L', topic);
 
-    -- Attempt to insert the message
     INSERT INTO realtime.messages (id, payload, event, topic, private, extension)
     VALUES (generated_id, final_payload, event, topic, private, 'broadcast');
   EXCEPTION
     WHEN OTHERS THEN
-      -- Capture and notify the error
-      RAISE WARNING 'ErrorSendingBroadcastMessage: %', SQLERRM;
+      RAISE WARNING 'WarnSendingBroadcastMessage: %', SQLERRM;
   END;
 END;
 $$;
@@ -2409,7 +3406,7 @@ BEGIN
     VALUES (generated_id, payload, event, topic, private, 'broadcast');
   EXCEPTION
     WHEN OTHERS THEN
-      RAISE WARNING 'ErrorSendingBroadcastMessage: %', SQLERRM;
+      RAISE WARNING 'WarnSendingBroadcastMessage: %', SQLERRM;
   END;
 END;
 $$;
@@ -2424,40 +3421,31 @@ CREATE FUNCTION realtime.subscription_check_filters() RETURNS trigger
     AS $$
 declare
     col_names text[] = coalesce(
-            array_agg(c.column_name order by c.ordinal_position),
+            array_agg(a.attname order by a.attnum),
             '{}'::text[]
         )
         from
-            information_schema.columns c
+            pg_catalog.pg_attribute a
         where
-            format('%I.%I', c.table_schema, c.table_name)::regclass = new.entity
+            a.attrelid = new.entity
+            and a.attnum > 0
+            and not a.attisdropped
             and pg_catalog.has_column_privilege(
                 (new.claims ->> 'role'),
-                format('%I.%I', c.table_schema, c.table_name)::regclass,
-                c.column_name,
+                a.attrelid,
+                a.attnum,
                 'SELECT'
             );
-    table_col_names text[] = coalesce(
-            array_agg(pa.attname),
-            '{}'::text[]
-        )
-        from
-            pg_attribute pa
-        where
-            pa.attrelid = new.entity
-            and pa.attnum > 0;
     filter realtime.user_defined_filter;
     col_type regtype;
     in_val jsonb;
     selected_col text;
 begin
     for filter in select * from unnest(new.filters) loop
-        -- Filtered column is valid
         if not filter.column_name = any(col_names) then
             raise exception 'invalid column for filter %', filter.column_name;
         end if;
 
-        -- Type is sanitized and safe for string interpolation
         col_type = (
             select atttypid::regtype
             from pg_catalog.pg_attribute
@@ -2467,18 +3455,58 @@ begin
         if col_type is null then
             raise exception 'failed to lookup type for column %', filter.column_name;
         end if;
+
         if filter.op = 'in'::realtime.equality_op then
             in_val = realtime.cast(filter.value, (col_type::text || '[]')::regtype);
             if coalesce(jsonb_array_length(in_val), 0) > 100 then
                 raise exception 'too many values for `in` filter. Maximum 100';
             end if;
+        elsif filter.op = 'is'::realtime.equality_op then
+            -- `is` requires a keyword RHS rather than a typed literal
+            if filter.value not in ('null', 'true', 'false', 'unknown') then
+                raise exception 'invalid value for is filter: must be null, true, false, or unknown';
+            end if;
+            -- IS NULL works for any type, but IS TRUE/FALSE/UNKNOWN require a boolean
+            -- operand. Reject the non-null keywords on non-boolean columns here so they
+            -- don't abort apply_rls at WAL time.
+            if filter.value <> 'null' and col_type <> 'boolean'::regtype then
+                raise exception 'is % filter requires a boolean column, got %', filter.value, col_type::text;
+            end if;
+        elsif filter.op in ('like'::realtime.equality_op, 'ilike'::realtime.equality_op) then
+            -- like/ilike apply the text pattern operator (~~); reject column types that
+            -- have no such operator instead of failing at WAL time
+            if not exists (
+                select 1 from pg_catalog.pg_operator
+                where oprname = '~~' and oprleft = col_type
+            ) then
+                raise exception 'operator % requires a text-compatible column type, got %', filter.op::text, col_type::text;
+            end if;
+        elsif filter.op in ('match'::realtime.equality_op, 'imatch'::realtime.equality_op) then
+            -- match/imatch apply the regex operators ~ / ~*; reject column types that have
+            -- no such operator (e.g. integer) instead of failing at WAL time, mirroring the
+            -- like/ilike guard above.
+            if not exists (
+                select 1 from pg_catalog.pg_operator
+                where oprname = case when filter.op = 'imatch'::realtime.equality_op then '~*' else '~' end
+                  and oprleft = col_type
+                  and oprright = col_type
+                  and oprresult = 'boolean'::regtype
+            ) then
+                raise exception 'operator % requires a text-compatible column type, got %', filter.op::text, col_type::text;
+            end if;
+            -- validate the regex eagerly so a bad pattern is rejected here, not inside
+            -- apply_rls where it would abort the WAL stream for the entity
+            begin
+                perform '' ~ filter.value;
+            exception when others then
+                raise exception 'invalid regular expression for % filter: %', filter.op::text, sqlerrm;
+            end;
         else
-            -- raises an exception if value is not coercable to type
+            -- eq/neq/lt/lte/gt/gte: value must be coercable to the type
             perform realtime.cast(filter.value, col_type);
         end if;
     end loop;
 
-    -- Validate that selected_columns reference columns the role can SELECT
     if new.selected_columns is not null then
         for selected_col in select * from unnest(new.selected_columns) loop
             if not selected_col = any(col_names) then
@@ -2487,19 +3515,26 @@ begin
         end loop;
     end if;
 
-    -- Apply consistent order to filters so the unique constraint on
-    -- (subscription_id, entity, filters) can't be tricked by a different filter order
+    -- Apply consistent order to filters so the unique constraint can't be tricked by a
+    -- different filter order. negate is part of the sort key.
     new.filters = coalesce(
-        array_agg(f order by f.column_name, f.op, f.value),
+        array_agg(f order by f.column_name, f.op, f.value, f.negate),
         '{}'
     ) from unnest(new.filters) f;
 
-    -- Normalize selected_columns order so ARRAY['a','b'] and ARRAY['b','a'] are
-    -- treated as the same subscription group in apply_rls
-    new.selected_columns = (
-        select array_agg(c order by c)
-        from unnest(new.selected_columns) c
-    );
+    -- Normalize selected_columns order so ARRAY['a','b'] and ARRAY['b','a'] are treated
+    -- as the same subscription group in apply_rls. Preserve an empty array as '{}'
+    -- ("primary keys only") so it stays distinct from NULL ("all columns"); array_agg
+    -- over an empty set would otherwise collapse '{}' back to NULL.
+    if new.selected_columns is not null then
+        new.selected_columns = coalesce(
+            (
+                select array_agg(c order by c)
+                from unnest(new.selected_columns) c
+            ),
+            '{}'::text[]
+        );
+    end if;
 
     return new;
 end;
@@ -2658,13 +3693,13 @@ $$;
 --
 
 CREATE FUNCTION storage.filename(name text) RETURNS text
-    LANGUAGE plpgsql
+    LANGUAGE plpgsql IMMUTABLE
     AS $$
 DECLARE
-_parts text[];
+    _parts text[];
 BEGIN
-	select string_to_array(name, '/') into _parts;
-	return _parts[array_length(_parts,1)];
+    SELECT string_to_array(name, '/') INTO _parts;
+    RETURN _parts[array_length(_parts, 1)];
 END
 $$;
 
@@ -3028,6 +4063,9 @@ DECLARE
     v_limit INT;
     v_prefix TEXT;
     v_prefix_lower TEXT;
+    v_prefix_len INT;
+    v_prefix_start INT;
+    v_combined_levels INT;
     v_is_asc BOOLEAN;
     v_order_by TEXT;
     v_sort_order TEXT;
@@ -3048,6 +4086,9 @@ BEGIN
     v_limit := LEAST(coalesce(limits, 100), 1500);
     v_prefix := coalesce(prefix, '') || coalesce(search, '');
     v_prefix_lower := lower(v_prefix);
+    v_prefix_len := length(coalesce(prefix, ''));
+    v_prefix_start := coalesce(array_length(string_to_array(coalesce(prefix, ''), v_delimiter), 1), 1);
+    v_combined_levels := coalesce(array_length(string_to_array(v_prefix, v_delimiter), 1), 1);
     v_is_asc := lower(coalesce(sortorder, 'asc')) = 'asc';
     v_file_batch_size := LEAST(GREATEST(v_limit * 2, 100), 1000);
 
@@ -3063,17 +4104,17 @@ BEGIN
     v_sort_order := CASE WHEN v_is_asc THEN 'asc' ELSE 'desc' END;
 
     -- ========================================================================
-    -- NON-NAME SORTING: Use path_tokens approach (unchanged)
+    -- NON-NAME SORTING: Use path_tokens approach
     -- ========================================================================
     IF v_order_by != 'name' THEN
         RETURN QUERY EXECUTE format(
             $sql$
             WITH folders AS (
-                SELECT path_tokens[$1] AS folder
+                SELECT array_to_string(path_tokens[$1:$2], '/') AS folder
                 FROM storage.objects
-                WHERE objects.name ILIKE $2 || '%%'
-                  AND bucket_id = $3
-                  AND array_length(objects.path_tokens, 1) <> $1
+                WHERE objects.name ILIKE $3 || '%%'
+                  AND bucket_id = $4
+                  AND array_length(objects.path_tokens, 1) <> $2
                 GROUP BY folder
                 ORDER BY folder %s
             )
@@ -3084,16 +4125,16 @@ BEGIN
                    NULL::timestamptz AS last_accessed_at,
                    NULL::jsonb AS metadata FROM folders)
             UNION ALL
-            (SELECT path_tokens[$1] AS "name",
+            (SELECT array_to_string(path_tokens[$1:$2], '/') AS "name",
                    id, updated_at, created_at, last_accessed_at, metadata
              FROM storage.objects
-             WHERE objects.name ILIKE $2 || '%%'
-               AND bucket_id = $3
-               AND array_length(objects.path_tokens, 1) = $1
+             WHERE objects.name ILIKE $3 || '%%'
+               AND bucket_id = $4
+               AND array_length(objects.path_tokens, 1) = $2
              ORDER BY %I %s)
-            LIMIT $4 OFFSET $5
+            LIMIT $5 OFFSET $6
             $sql$, v_sort_order, v_order_by, v_sort_order
-        ) USING levels, v_prefix, bucketname, v_limit, offsets;
+        ) USING v_prefix_start, v_combined_levels, v_prefix, bucketname, v_limit, offsets;
         RETURN;
     END IF;
 
@@ -3203,7 +4244,7 @@ BEGIN
             IF v_skipped < offsets THEN
                 v_skipped := v_skipped + 1;
             ELSE
-                name := split_part(rtrim(storage.get_common_prefix(v_peek_name, v_prefix, v_delimiter), v_delimiter), v_delimiter, levels);
+                name := substring(rtrim(storage.get_common_prefix(v_peek_name, v_prefix, v_delimiter), v_delimiter) from v_prefix_len + 1);
                 id := NULL;
                 updated_at := NULL;
                 created_at := NULL;
@@ -3240,7 +4281,7 @@ BEGIN
                     v_skipped := v_skipped + 1;
                 ELSE
                     -- Emit file
-                    name := split_part(v_current.name, v_delimiter, levels);
+                    name := substring(v_current.name from v_prefix_len + 1);
                     id := v_current.id;
                     updated_at := v_current.updated_at;
                     created_at := v_current.created_at;
@@ -3276,10 +4317,26 @@ DECLARE
     v_cursor_op text;
     v_query text;
     v_prefix text;
+    v_sort_order text;
+    v_sort_column text;
 BEGIN
     v_prefix := coalesce(p_prefix, '');
 
-    IF p_sort_order = 'asc' THEN
+    -- Defense-in-depth: this function is independently reachable and must
+    -- not trust p_sort_order/p_sort_column to already be validated by a
+    -- caller. Normalize to the same strict allow-list storage.search_v2
+    -- uses before interpolating anything into dynamic SQL below.
+    v_sort_order := lower(coalesce(p_sort_order, 'asc'));
+    IF v_sort_order NOT IN ('asc', 'desc') THEN
+        v_sort_order := 'asc';
+    END IF;
+
+    v_sort_column := lower(coalesce(p_sort_column, 'updated_at'));
+    IF v_sort_column NOT IN ('updated_at', 'created_at') THEN
+        v_sort_column := 'updated_at';
+    END IF;
+
+    IF v_sort_order = 'asc' THEN
         v_cursor_op := '>';
     ELSE
         v_cursor_op := '<';
@@ -3359,11 +4416,11 @@ BEGIN
             name COLLATE "C" %s
         LIMIT $4
     $sql$,
-        p_sort_column,
+        v_sort_column,
         v_cursor_op,
-        p_sort_column,
-        p_sort_order,
-        p_sort_order
+        v_sort_column,
+        v_sort_order,
+        v_sort_order
     );
 
     RETURN QUERY EXECUTE v_query
@@ -3499,6 +4556,7 @@ CREATE TABLE auth.custom_oauth_providers (
     jwks_uri text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    custom_claims_allowlist text[] DEFAULT '{}'::text[] NOT NULL,
     CONSTRAINT custom_oauth_providers_authorization_url_https CHECK (((authorization_url IS NULL) OR (authorization_url ~~ 'https://%'::text))),
     CONSTRAINT custom_oauth_providers_authorization_url_length CHECK (((authorization_url IS NULL) OR (char_length(authorization_url) <= 2048))),
     CONSTRAINT custom_oauth_providers_client_id_length CHECK (((char_length(client_id) >= 1) AND (char_length(client_id) <= 512))),
@@ -3681,6 +4739,35 @@ COMMENT ON COLUMN auth.mfa_factors.last_webauthn_challenge_data IS 'Stores the l
 
 
 --
+-- Name: mfa_recovery_code_sets; Type: TABLE; Schema: auth; Owner: -
+--
+
+CREATE TABLE auth.mfa_recovery_code_sets (
+    id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    mfa_factor_id uuid NOT NULL,
+    failed_verification_count integer DEFAULT 0 NOT NULL,
+    verification_locked_until timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT mfa_recovery_code_sets_failed_verification_count_check CHECK ((failed_verification_count >= 0))
+);
+
+
+--
+-- Name: mfa_recovery_codes; Type: TABLE; Schema: auth; Owner: -
+--
+
+CREATE TABLE auth.mfa_recovery_codes (
+    id uuid NOT NULL,
+    mfa_recovery_code_set_id uuid NOT NULL,
+    code_hash text NOT NULL,
+    consumed_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
 -- Name: oauth_authorizations; Type: TABLE; Schema: auth; Owner: -
 --
 
@@ -3786,6 +4873,7 @@ CREATE TABLE auth.one_time_tokens (
     relates_to text NOT NULL,
     created_at timestamp without time zone DEFAULT now() NOT NULL,
     updated_at timestamp without time zone DEFAULT now() NOT NULL,
+    expires_at timestamp with time zone,
     CONSTRAINT one_time_tokens_token_hash_check CHECK ((char_length(token_hash) > 0))
 );
 
@@ -3898,6 +4986,43 @@ CREATE TABLE auth.schema_migrations (
 --
 
 COMMENT ON TABLE auth.schema_migrations IS 'Auth: Manages updates to the auth system.';
+
+
+--
+-- Name: scim_tokens; Type: TABLE; Schema: auth; Owner: -
+--
+
+CREATE TABLE auth.scim_tokens (
+    id uuid NOT NULL,
+    sso_provider_id uuid NOT NULL,
+    token_hash text NOT NULL,
+    prefix text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    expires_at timestamp with time zone,
+    revoked_at timestamp with time zone,
+    last_used_at timestamp with time zone,
+    CONSTRAINT scim_tokens_expires_at_future CHECK (((expires_at IS NULL) OR (expires_at > created_at))),
+    CONSTRAINT scim_tokens_revoked_after_created CHECK (((revoked_at IS NULL) OR (revoked_at >= created_at))),
+    CONSTRAINT scim_tokens_token_hash_check CHECK ((token_hash ~ '^[0-9a-f]{64}$'::text))
+);
+
+
+--
+-- Name: scim_users; Type: TABLE; Schema: auth; Owner: -
+--
+
+CREATE TABLE auth.scim_users (
+    id uuid NOT NULL,
+    sso_provider_id uuid NOT NULL,
+    user_id uuid,
+    resource jsonb NOT NULL,
+    user_name text GENERATED ALWAYS AS (lower((resource ->> 'userName'::text))) STORED NOT NULL,
+    external_id text GENERATED ALWAYS AS ((resource ->> 'externalId'::text)) STORED,
+    active boolean GENERATED ALWAYS AS (COALESCE(((resource ->> 'active'::text))::boolean, true)) STORED NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone
+);
 
 
 --
@@ -4113,6 +5238,18 @@ CREATE TABLE public.admin_notifications (
 
 
 --
+-- Name: app_settings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.app_settings (
+    key text NOT NULL,
+    value jsonb DEFAULT '{}'::jsonb NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_by uuid
+);
+
+
+--
 -- Name: appointments; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -4242,6 +5379,36 @@ CREATE TABLE public.blog_posts (
 
 
 --
+-- Name: booking_orders; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.booking_orders (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    order_number text NOT NULL,
+    user_id uuid NOT NULL,
+    professional_id uuid NOT NULL,
+    amount_paise integer DEFAULT 0 NOT NULL,
+    currency text DEFAULT 'INR'::text NOT NULL,
+    status text DEFAULT 'pending'::text NOT NULL,
+    failure_reason text,
+    booking_snapshot jsonb NOT NULL,
+    guest_appointment_id uuid,
+    payment_provider text DEFAULT 'mock'::text NOT NULL,
+    provider_order_id text,
+    provider_payment_id text,
+    expires_at timestamp with time zone NOT NULL,
+    paid_at timestamp with time zone,
+    confirmed_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    slot_reservation_id uuid,
+    CONSTRAINT booking_orders_amount_paise_check CHECK ((amount_paise >= 0)),
+    CONSTRAINT booking_orders_failure_reason_check CHECK (((failure_reason IS NULL) OR (failure_reason = ANY (ARRAY['expired'::text, 'payment_declined'::text, 'payment_error'::text, 'fulfillment_error'::text, 'cancelled'::text])))),
+    CONSTRAINT booking_orders_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'processing'::text, 'confirmed'::text, 'failed'::text])))
+);
+
+
+--
 -- Name: client_medical_profiles; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -4312,6 +5479,20 @@ CREATE TABLE public.google_meet_events (
 
 
 --
+-- Name: guest_appointment_prescription_shares; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.guest_appointment_prescription_shares (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    guest_appointment_id uuid NOT NULL,
+    source_guest_appointment_id uuid NOT NULL,
+    consented_at timestamp with time zone DEFAULT now() NOT NULL,
+    created_by uuid,
+    CONSTRAINT guest_appointment_prescription_shares_distinct_source CHECK ((guest_appointment_id <> source_guest_appointment_id))
+);
+
+
+--
 -- Name: guest_appointments; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -4334,7 +5515,13 @@ CREATE TABLE public.guest_appointments (
     calendar_invite_url text,
     prescription_html text,
     prescription_updated_at timestamp with time zone,
-    CONSTRAINT guest_appointments_age_check CHECK (((age >= 0) AND (age <= 120)))
+    meeting_duration_minutes integer,
+    meeting_end_time text,
+    slot_reservation_id uuid,
+    meeting_title text,
+    prescription_share_consent boolean DEFAULT false NOT NULL,
+    CONSTRAINT guest_appointments_age_check CHECK (((age >= 0) AND (age <= 120))),
+    CONSTRAINT guest_appointments_meeting_duration_minutes_check CHECK (((meeting_duration_minutes IS NULL) OR ((meeting_duration_minutes >= 30) AND (meeting_duration_minutes <= 60))))
 );
 
 
@@ -4364,6 +5551,20 @@ COMMENT ON COLUMN public.guest_appointments.prescription_html IS 'Rich HTML pres
 --
 
 COMMENT ON COLUMN public.guest_appointments.prescription_updated_at IS 'Timestamp when prescription_html was last updated.';
+
+
+--
+-- Name: COLUMN guest_appointments.meeting_title; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.guest_appointments.meeting_title IS 'Calendar event title (e.g. Psychiatric Care consultation with Dr. Name); set when meeting link is created.';
+
+
+--
+-- Name: COLUMN guest_appointments.prescription_share_consent; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.guest_appointments.prescription_share_consent IS 'Patient consented to share selected prior prescriptions with the assigned consultant for this booking.';
 
 
 --
@@ -4491,6 +5692,26 @@ ALTER TABLE public.newsletter_subscribers ALTER COLUMN id ADD GENERATED ALWAYS A
 
 
 --
+-- Name: payments; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.payments (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    booking_order_id uuid NOT NULL,
+    guest_appointment_id uuid,
+    client_id uuid NOT NULL,
+    professional_id uuid NOT NULL,
+    amount integer NOT NULL,
+    status text DEFAULT 'completed'::text NOT NULL,
+    payment_method text DEFAULT 'mock'::text NOT NULL,
+    transaction_id text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT payments_amount_check CHECK ((amount > 0)),
+    CONSTRAINT payments_status_check CHECK ((status = 'completed'::text))
+);
+
+
+--
 -- Name: professional_availability; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -4558,6 +5779,48 @@ COMMENT ON COLUMN public.professional_qualifications.document_approved IS 'NULL 
 
 
 --
+-- Name: professional_slot_reservations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.professional_slot_reservations (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    professional_id uuid NOT NULL,
+    slot_start_at timestamp with time zone NOT NULL,
+    slot_end_at timestamp with time zone NOT NULL,
+    meeting_duration_minutes integer,
+    meeting_end_at timestamp with time zone,
+    status text DEFAULT 'held'::text NOT NULL,
+    held_by_user_id uuid NOT NULL,
+    booking_order_id uuid,
+    guest_appointment_id uuid,
+    expires_at timestamp with time zone NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT professional_slot_reservations_meeting_duration_minutes_check CHECK (((meeting_duration_minutes IS NULL) OR ((meeting_duration_minutes >= 30) AND (meeting_duration_minutes <= 60)))),
+    CONSTRAINT professional_slot_reservations_slot_window_check CHECK ((slot_end_at = (slot_start_at + '01:00:00'::interval))),
+    CONSTRAINT professional_slot_reservations_status_check CHECK ((status = ANY (ARRAY['held'::text, 'confirmed'::text, 'expired'::text, 'released'::text, 'cancelled'::text])))
+);
+
+
+--
+-- Name: registration_email_otps; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.registration_email_otps (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    email text NOT NULL,
+    otp_hash text NOT NULL,
+    payload jsonb DEFAULT '{}'::jsonb NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    attempts integer DEFAULT 0 NOT NULL,
+    max_attempts integer DEFAULT 5 NOT NULL,
+    verified_at timestamp with time zone,
+    consumed_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
 -- Name: users; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -4602,7 +5865,8 @@ CREATE TABLE realtime.messages (
     updated_at timestamp without time zone DEFAULT now() NOT NULL,
     inserted_at timestamp without time zone DEFAULT now() NOT NULL,
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    binary_payload bytea
+    binary_payload bytea,
+    skip_broadcast boolean DEFAULT false NOT NULL
 )
 PARTITION BY RANGE (inserted_at);
 
@@ -4664,7 +5928,11 @@ CREATE TABLE storage.buckets (
     file_size_limit bigint,
     allowed_mime_types text[],
     owner_id text,
-    type storage.buckettype DEFAULT 'STANDARD'::storage.buckettype NOT NULL
+    type storage.buckettype DEFAULT 'STANDARD'::storage.buckettype NOT NULL,
+    versioning_status text DEFAULT 'DISABLED'::text NOT NULL,
+    CONSTRAINT buckets_versioning_dark_check CHECK ((versioning_status = 'DISABLED'::text)),
+    CONSTRAINT buckets_versioning_standard_only_check CHECK (((type = 'STANDARD'::storage.buckettype) OR (versioning_status = 'DISABLED'::text))),
+    CONSTRAINT buckets_versioning_status_check CHECK ((versioning_status = ANY (ARRAY['DISABLED'::text, 'ENABLED'::text, 'SUSPENDED'::text])))
 );
 
 
@@ -4730,7 +5998,10 @@ CREATE TABLE storage.objects (
     path_tokens text[] GENERATED ALWAYS AS (string_to_array(name, '/'::text)) STORED,
     version text,
     owner_id text,
-    user_metadata jsonb
+    user_metadata jsonb,
+    archived_at timestamp with time zone,
+    is_delete_marker boolean DEFAULT false NOT NULL,
+    is_versioned boolean DEFAULT false NOT NULL
 );
 
 
@@ -4820,7 +6091,7 @@ COPY auth.audit_log_entries (instance_id, id, payload, created_at, ip_address) F
 -- Data for Name: custom_oauth_providers; Type: TABLE DATA; Schema: auth; Owner: -
 --
 
-COPY auth.custom_oauth_providers (id, provider_type, identifier, name, client_id, client_secret, acceptable_client_ids, scopes, pkce_enabled, attribute_mapping, authorization_params, enabled, email_optional, issuer, discovery_url, skip_nonce_check, cached_discovery, discovery_cached_at, authorization_url, token_url, userinfo_url, jwks_uri, created_at, updated_at) FROM stdin;
+COPY auth.custom_oauth_providers (id, provider_type, identifier, name, client_id, client_secret, acceptable_client_ids, scopes, pkce_enabled, attribute_mapping, authorization_params, enabled, email_optional, issuer, discovery_url, skip_nonce_check, cached_discovery, discovery_cached_at, authorization_url, token_url, userinfo_url, jwks_uri, created_at, updated_at, custom_claims_allowlist) FROM stdin;
 \.
 
 
@@ -4853,6 +6124,9 @@ b9d2077d-69b6-44ba-8c5b-34f960c795e3	b9d2077d-69b6-44ba-8c5b-34f960c795e3	{"sub"
 cef0b74f-ea58-429f-b67a-7e3758d333e9	cef0b74f-ea58-429f-b67a-7e3758d333e9	{"sub": "cef0b74f-ea58-429f-b67a-7e3758d333e9", "name": "sdsdsdsdsddsd sdsddsd", "role": "professional", "email": "xagela3703@gixpos.com", "email_verified": true, "phone_verified": false}	email	2026-05-01 10:50:16.23477+00	2026-05-01 10:50:16.234823+00	2026-05-01 10:50:16.234823+00	be177d0e-4f12-44b1-aba3-4581700e84fe
 6ee89e3c-d5cd-4788-a281-9459b6d4502d	6ee89e3c-d5cd-4788-a281-9459b6d4502d	{"sub": "6ee89e3c-d5cd-4788-a281-9459b6d4502d", "name": "Rishabh  Jain", "role": "professional", "email": "ujjaineye@gmail.com", "email_verified": false, "phone_verified": false}	email	2026-05-20 07:18:12.090166+00	2026-05-20 07:18:12.090794+00	2026-05-20 07:18:12.090794+00	e280467a-9eb1-4ac2-a8f1-a54082a2eeba
 278dd7ce-5591-458b-bde4-396e619ecc9f	278dd7ce-5591-458b-bde4-396e619ecc9f	{"sub": "278dd7ce-5591-458b-bde4-396e619ecc9f", "name": "Siddhant Mukherjee", "role": "professional", "email": "siddhant.sid1005@gmail.com", "email_verified": false, "phone_verified": false}	email	2026-05-21 17:36:56.25143+00	2026-05-21 17:36:56.25148+00	2026-05-21 17:36:56.25148+00	b59cfdb0-69cb-4360-b239-3705d7d0dccb
+180a8a45-6ab0-4caf-b724-7e5e85056ec4	180a8a45-6ab0-4caf-b724-7e5e85056ec4	{"sub": "180a8a45-6ab0-4caf-b724-7e5e85056ec4", "name": "Ronak  Gupta", "role": "client", "email": "secondronak@gmail.com", "email_verified": false, "phone_verified": false}	email	2026-07-03 02:46:19.566349+00	2026-07-03 02:46:19.566769+00	2026-07-03 02:46:19.566769+00	f3bc1334-6169-471f-9a47-f56aefa8e4a0
+c38b686a-a6f1-41ee-b7e2-5b7abb650fc5	c38b686a-a6f1-41ee-b7e2-5b7abb650fc5	{"sub": "c38b686a-a6f1-41ee-b7e2-5b7abb650fc5", "name": "Harsh  Testtttt", "role": "professional", "email": "harsh@yopmail.com", "email_verified": false, "phone_verified": false}	email	2026-08-30 12:57:06.411471+00	2026-08-30 12:57:06.411531+00	2026-08-30 12:57:06.411531+00	9ae5fb83-c4d1-45d1-bb02-bd26f3e6e806
+aa63a21c-bb5a-482a-9cc6-fbb4965c6da1	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1	{"sub": "aa63a21c-bb5a-482a-9cc6-fbb4965c6da1", "name": "Dakshita Bhardwaj", "role": "professional", "email": "dakshita.aiesec@gmail.com", "email_verified": false, "phone_verified": false}	email	2026-08-31 07:53:00.274251+00	2026-08-31 07:53:00.274902+00	2026-08-31 07:53:00.274902+00	73b8704b-fb67-410f-b40b-aece73bdd2e8
 \.
 
 
@@ -4869,15 +6143,14 @@ COPY auth.instances (id, uuid, raw_base_config, created_at, updated_at) FROM std
 --
 
 COPY auth.mfa_amr_claims (session_id, created_at, updated_at, authentication_method, id) FROM stdin;
-213f9bf3-6247-4428-b120-838945f5b83f	2026-06-14 07:40:02.629849+00	2026-06-14 07:40:02.629849+00	password	8c138736-1843-443f-aba9-d5781f881cb4
 aecc0ca5-d93a-456f-bf58-b6bf753dfff5	2026-04-04 13:53:39.337673+00	2026-04-04 13:53:39.337673+00	password	b8b6a73e-1cb7-44e3-87f9-12f930325d7a
 502144ba-fa08-4844-856e-c96922bf4e41	2026-04-07 10:56:50.224896+00	2026-04-07 10:56:50.224896+00	password	250586df-0c75-4954-8918-db3123678ab0
-ee349dc8-e0f4-4567-8e83-fbf74079ac95	2026-05-18 08:33:47.668563+00	2026-05-18 08:33:47.668563+00	password	3ea517d6-d360-47a8-a403-23519467693d
 ca1ce062-c27c-4cf0-9305-ce721b2fcf86	2026-05-20 07:18:12.153069+00	2026-05-20 07:18:12.153069+00	password	bc4f3f7d-7a3d-464e-a9db-259412e7d103
-09f15c81-856f-4560-b644-fdb001b51169	2026-05-20 17:19:04.654378+00	2026-05-20 17:19:04.654378+00	password	bad0faef-36f6-4925-a5df-873e615190b1
 803e25b7-4d90-43ec-b762-f46f440ebf60	2026-05-21 17:36:56.308318+00	2026-05-21 17:36:56.308318+00	password	cd57bc69-9ca7-419a-954f-d2da80ac27e0
-217d7da3-0d99-45c4-9dd9-a64575bc2923	2026-06-11 15:03:08.024864+00	2026-06-11 15:03:08.024864+00	password	ff29efd6-0341-4c05-a395-ebb3687a186d
-86c2da9b-7b7b-4e7a-aaf5-497b2cbb0935	2026-06-13 15:07:27.736876+00	2026-06-13 15:07:27.736876+00	password	0ff89296-a64f-404c-b77a-d86d263fe9e9
+cb520683-2be7-4d90-b300-76aa28191bbc	2026-07-03 02:46:19.622288+00	2026-07-03 02:46:19.622288+00	password	5c48084e-07d2-4f9f-97e4-891ae4ce190d
+3b39d11f-6c9e-4ca6-8a73-72eb06049b56	2026-07-03 03:29:43.292859+00	2026-07-03 03:29:43.292859+00	password	7919d902-1111-45f2-b5fd-14abfba577b6
+74ef32bf-3e1a-4138-ab42-584db9cd76da	2026-09-15 15:23:55.265541+00	2026-09-15 15:23:55.265541+00	password	7a3dd409-9724-4258-9a9e-cc608dea4dfd
+bf67fa74-0b8e-48a4-9fa7-1543064760d2	2026-09-15 16:58:54.982368+00	2026-09-15 16:58:54.982368+00	password	7ad30fd6-b571-42b8-a060-39c1eda83f35
 \.
 
 
@@ -4894,6 +6167,22 @@ COPY auth.mfa_challenges (id, factor_id, created_at, verified_at, ip_address, ot
 --
 
 COPY auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at, secret, phone, last_challenged_at, web_authn_credential, web_authn_aaguid, last_webauthn_challenge_data) FROM stdin;
+\.
+
+
+--
+-- Data for Name: mfa_recovery_code_sets; Type: TABLE DATA; Schema: auth; Owner: -
+--
+
+COPY auth.mfa_recovery_code_sets (id, user_id, mfa_factor_id, failed_verification_count, verification_locked_until, created_at, updated_at) FROM stdin;
+\.
+
+
+--
+-- Data for Name: mfa_recovery_codes; Type: TABLE DATA; Schema: auth; Owner: -
+--
+
+COPY auth.mfa_recovery_codes (id, mfa_recovery_code_set_id, code_hash, consumed_at, created_at) FROM stdin;
 \.
 
 
@@ -4933,7 +6222,7 @@ COPY auth.oauth_consents (id, user_id, client_id, scopes, granted_at, revoked_at
 -- Data for Name: one_time_tokens; Type: TABLE DATA; Schema: auth; Owner: -
 --
 
-COPY auth.one_time_tokens (id, user_id, token_type, token_hash, relates_to, created_at, updated_at) FROM stdin;
+COPY auth.one_time_tokens (id, user_id, token_type, token_hash, relates_to, created_at, updated_at, expires_at) FROM stdin;
 \.
 
 
@@ -4942,15 +6231,10 @@ COPY auth.one_time_tokens (id, user_id, token_type, token_hash, relates_to, crea
 --
 
 COPY auth.refresh_tokens (instance_id, id, token, user_id, revoked, created_at, updated_at, parent, session_id) FROM stdin;
-00000000-0000-0000-0000-000000000000	177	glfnvfk3pcg4	9510a2a3-8186-46b0-ac25-d3760612aabc	f	2026-05-18 08:33:47.609861+00	2026-05-18 08:33:47.609861+00	\N	ee349dc8-e0f4-4567-8e83-fbf74079ac95
 00000000-0000-0000-0000-000000000000	51	rbry4gt7tgqx	06db9b38-80e1-4933-b020-17d9c9dff899	t	2026-04-13 08:01:20.195047+00	2026-04-13 09:07:18.536136+00	xerj5ozaglki	502144ba-fa08-4844-856e-c96922bf4e41
 00000000-0000-0000-0000-000000000000	179	lom5cynhsp3q	6ee89e3c-d5cd-4788-a281-9459b6d4502d	t	2026-05-20 07:18:12.14076+00	2026-05-20 09:14:52.984457+00	\N	ca1ce062-c27c-4cf0-9305-ce721b2fcf86
-00000000-0000-0000-0000-000000000000	218	nggfc7j6nlgy	cf2e5e84-fcde-4e13-936b-6ab146b8c638	f	2026-06-11 15:03:08.003522+00	2026-06-11 15:03:08.003522+00	\N	217d7da3-0d99-45c4-9dd9-a64575bc2923
-00000000-0000-0000-0000-000000000000	219	3xy7kn7psfyo	3bd77851-510e-469a-ab79-87d591d90cad	f	2026-06-13 15:07:27.710946+00	2026-06-13 15:07:27.710946+00	\N	86c2da9b-7b7b-4e7a-aaf5-497b2cbb0935
-00000000-0000-0000-0000-000000000000	183	hozvofvwbsz6	9510a2a3-8186-46b0-ac25-d3760612aabc	f	2026-05-20 17:19:04.632889+00	2026-05-20 17:19:04.632889+00	\N	09f15c81-856f-4560-b644-fdb001b51169
 00000000-0000-0000-0000-000000000000	53	uahgucixxfs6	06db9b38-80e1-4933-b020-17d9c9dff899	t	2026-04-13 09:07:18.551274+00	2026-04-13 11:49:38.504121+00	rbry4gt7tgqx	502144ba-fa08-4844-856e-c96922bf4e41
 00000000-0000-0000-0000-000000000000	180	pccsto7kj2y7	6ee89e3c-d5cd-4788-a281-9459b6d4502d	t	2026-05-20 09:14:53.003998+00	2026-05-21 04:35:31.178963+00	lom5cynhsp3q	ca1ce062-c27c-4cf0-9305-ce721b2fcf86
-00000000-0000-0000-0000-000000000000	224	6wja3gzqyozd	3bd77851-510e-469a-ab79-87d591d90cad	f	2026-06-14 07:40:02.611699+00	2026-06-14 07:40:02.611699+00	\N	213f9bf3-6247-4428-b120-838945f5b83f
 00000000-0000-0000-0000-000000000000	190	k6fhzizcsvhg	278dd7ce-5591-458b-bde4-396e619ecc9f	f	2026-05-21 17:36:56.29579+00	2026-05-21 17:36:56.29579+00	\N	803e25b7-4d90-43ec-b762-f46f440ebf60
 00000000-0000-0000-0000-000000000000	184	cg6dy3nazpmf	6ee89e3c-d5cd-4788-a281-9459b6d4502d	t	2026-05-21 04:35:31.194691+00	2026-05-21 18:12:02.406864+00	pccsto7kj2y7	ca1ce062-c27c-4cf0-9305-ce721b2fcf86
 00000000-0000-0000-0000-000000000000	191	3outznunt3sb	6ee89e3c-d5cd-4788-a281-9459b6d4502d	t	2026-05-21 18:12:02.440133+00	2026-05-21 19:36:46.908803+00	cg6dy3nazpmf	ca1ce062-c27c-4cf0-9305-ce721b2fcf86
@@ -4962,11 +6246,18 @@ COPY auth.refresh_tokens (instance_id, id, token, user_id, revoked, created_at, 
 00000000-0000-0000-0000-000000000000	195	l4p7tjh4sqme	6ee89e3c-d5cd-4788-a281-9459b6d4502d	t	2026-05-21 19:36:46.939649+00	2026-05-27 15:14:06.037885+00	3outznunt3sb	ca1ce062-c27c-4cf0-9305-ce721b2fcf86
 00000000-0000-0000-0000-000000000000	197	rm6ovpwnnfoq	6ee89e3c-d5cd-4788-a281-9459b6d4502d	f	2026-05-27 15:14:06.06011+00	2026-05-27 15:14:06.06011+00	l4p7tjh4sqme	ca1ce062-c27c-4cf0-9305-ce721b2fcf86
 00000000-0000-0000-0000-000000000000	40	wpxtkx4s2rle	05cbe7bb-2908-4619-8fc8-0e2c82c8d792	f	2026-04-04 13:53:39.33632+00	2026-04-04 13:53:39.33632+00	\N	aecc0ca5-d93a-456f-bf58-b6bf753dfff5
+00000000-0000-0000-0000-000000000000	292	5whpudwmfjho	180a8a45-6ab0-4caf-b724-7e5e85056ec4	f	2026-07-03 02:46:19.607209+00	2026-07-03 02:46:19.607209+00	\N	cb520683-2be7-4d90-b300-76aa28191bbc
+00000000-0000-0000-0000-000000000000	293	5lgafsimvsq5	180a8a45-6ab0-4caf-b724-7e5e85056ec4	t	2026-07-03 03:29:43.252411+00	2026-07-07 06:26:40.462759+00	\N	3b39d11f-6c9e-4ca6-8a73-72eb06049b56
 00000000-0000-0000-0000-000000000000	42	gtjykquphwin	06db9b38-80e1-4933-b020-17d9c9dff899	t	2026-04-07 10:56:50.198595+00	2026-04-08 12:44:10.272334+00	\N	502144ba-fa08-4844-856e-c96922bf4e41
+00000000-0000-0000-0000-000000000000	294	kpw6bf7dynrv	180a8a45-6ab0-4caf-b724-7e5e85056ec4	f	2026-07-07 06:26:40.482413+00	2026-07-07 06:26:40.482413+00	5lgafsimvsq5	3b39d11f-6c9e-4ca6-8a73-72eb06049b56
 00000000-0000-0000-0000-000000000000	43	ozuopva5njhu	06db9b38-80e1-4933-b020-17d9c9dff899	t	2026-04-08 12:44:10.294443+00	2026-04-10 04:51:31.869472+00	gtjykquphwin	502144ba-fa08-4844-856e-c96922bf4e41
 00000000-0000-0000-0000-000000000000	44	mgo2vgxh6wlv	06db9b38-80e1-4933-b020-17d9c9dff899	t	2026-04-10 04:51:31.905639+00	2026-04-13 05:17:25.036473+00	ozuopva5njhu	502144ba-fa08-4844-856e-c96922bf4e41
 00000000-0000-0000-0000-000000000000	45	3icto2mn4phy	06db9b38-80e1-4933-b020-17d9c9dff899	t	2026-04-13 05:17:25.063251+00	2026-04-13 06:55:44.07482+00	mgo2vgxh6wlv	502144ba-fa08-4844-856e-c96922bf4e41
 00000000-0000-0000-0000-000000000000	49	xerj5ozaglki	06db9b38-80e1-4933-b020-17d9c9dff899	t	2026-04-13 06:55:44.09289+00	2026-04-13 08:01:20.167805+00	3icto2mn4phy	502144ba-fa08-4844-856e-c96922bf4e41
+00000000-0000-0000-0000-000000000000	323	br46h2a65f2x	cf2e5e84-fcde-4e13-936b-6ab146b8c638	t	2026-09-15 15:23:55.234952+00	2026-09-15 16:30:18.842411+00	\N	74ef32bf-3e1a-4138-ab42-584db9cd76da
+00000000-0000-0000-0000-000000000000	324	x4rfdo34xp3q	cf2e5e84-fcde-4e13-936b-6ab146b8c638	f	2026-09-15 16:30:18.870791+00	2026-09-15 16:30:18.870791+00	br46h2a65f2x	74ef32bf-3e1a-4138-ab42-584db9cd76da
+00000000-0000-0000-0000-000000000000	327	pkca5lcny7x6	cf2e5e84-fcde-4e13-936b-6ab146b8c638	t	2026-09-15 16:58:54.965541+00	2026-09-16 05:14:57.340791+00	\N	bf67fa74-0b8e-48a4-9fa7-1543064760d2
+00000000-0000-0000-0000-000000000000	328	eshoc52pedm7	cf2e5e84-fcde-4e13-936b-6ab146b8c638	f	2026-09-16 05:14:57.362135+00	2026-09-16 05:14:57.362135+00	pkca5lcny7x6	bf67fa74-0b8e-48a4-9fa7-1543064760d2
 \.
 
 
@@ -5067,6 +6358,28 @@ COPY auth.schema_migrations (version) FROM stdin;
 20260121000000
 20260219120000
 20260302000000
+20260625000000
+20260821000000
+20260821010000
+20260824000000
+20260824000001
+20260831180000
+\.
+
+
+--
+-- Data for Name: scim_tokens; Type: TABLE DATA; Schema: auth; Owner: -
+--
+
+COPY auth.scim_tokens (id, sso_provider_id, token_hash, prefix, created_at, expires_at, revoked_at, last_used_at) FROM stdin;
+\.
+
+
+--
+-- Data for Name: scim_users; Type: TABLE DATA; Schema: auth; Owner: -
+--
+
+COPY auth.scim_users (id, sso_provider_id, user_id, resource, created_at, updated_at, deleted_at) FROM stdin;
 \.
 
 
@@ -5075,15 +6388,14 @@ COPY auth.schema_migrations (version) FROM stdin;
 --
 
 COPY auth.sessions (id, user_id, created_at, updated_at, factor_id, aal, not_after, refreshed_at, user_agent, ip, tag, oauth_client_id, refresh_token_hmac_key, refresh_token_counter, scopes) FROM stdin;
+cb520683-2be7-4d90-b300-76aa28191bbc	180a8a45-6ab0-4caf-b724-7e5e85056ec4	2026-07-03 02:46:19.589478+00	2026-07-03 02:46:19.589478+00	\N	aal1	\N	\N	node	54.242.211.216	\N	\N	\N	\N	\N
 803e25b7-4d90-43ec-b762-f46f440ebf60	278dd7ce-5591-458b-bde4-396e619ecc9f	2026-05-21 17:36:56.283972+00	2026-05-21 17:36:56.283972+00	\N	aal1	\N	\N	node	32.198.88.220	\N	\N	\N	\N	\N
+3b39d11f-6c9e-4ca6-8a73-72eb06049b56	180a8a45-6ab0-4caf-b724-7e5e85056ec4	2026-07-03 03:29:43.218101+00	2026-07-07 06:26:40.498271+00	\N	aal1	\N	2026-07-07 06:26:40.498161	Dart/3.10 (dart:io)	27.54.185.34	\N	\N	\N	\N	\N
 502144ba-fa08-4844-856e-c96922bf4e41	06db9b38-80e1-4933-b020-17d9c9dff899	2026-04-07 10:56:50.175099+00	2026-04-20 05:53:02.931612+00	\N	aal1	\N	2026-04-20 05:53:02.931501	Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36	49.36.177.39	\N	\N	\N	\N	\N
 ca1ce062-c27c-4cf0-9305-ce721b2fcf86	6ee89e3c-d5cd-4788-a281-9459b6d4502d	2026-05-20 07:18:12.130086+00	2026-05-27 15:14:11.872886+00	\N	aal1	\N	2026-05-27 15:14:11.872224	node	3.215.73.149	\N	\N	\N	\N	\N
-217d7da3-0d99-45c4-9dd9-a64575bc2923	cf2e5e84-fcde-4e13-936b-6ab146b8c638	2026-06-11 15:03:07.961511+00	2026-06-11 15:03:07.961511+00	\N	aal1	\N	\N	node	223.184.242.47	\N	\N	\N	\N	\N
-86c2da9b-7b7b-4e7a-aaf5-497b2cbb0935	3bd77851-510e-469a-ab79-87d591d90cad	2026-06-13 15:07:27.67562+00	2026-06-13 15:07:27.67562+00	\N	aal1	\N	\N	Dart/3.10 (dart:io)	117.99.95.113	\N	\N	\N	\N	\N
-213f9bf3-6247-4428-b120-838945f5b83f	3bd77851-510e-469a-ab79-87d591d90cad	2026-06-14 07:40:02.593878+00	2026-06-14 07:40:02.593878+00	\N	aal1	\N	\N	Dart/3.10 (dart:io)	223.184.255.203	\N	\N	\N	\N	\N
-ee349dc8-e0f4-4567-8e83-fbf74079ac95	9510a2a3-8186-46b0-ac25-d3760612aabc	2026-05-18 08:33:47.545112+00	2026-05-18 08:33:47.545112+00	\N	aal1	\N	\N	node	3.95.151.144	\N	\N	\N	\N	\N
 aecc0ca5-d93a-456f-bf58-b6bf753dfff5	05cbe7bb-2908-4619-8fc8-0e2c82c8d792	2026-04-04 13:53:39.331304+00	2026-04-04 13:53:39.331304+00	\N	aal1	\N	\N	node	122.168.84.84	\N	\N	\N	\N	\N
-09f15c81-856f-4560-b644-fdb001b51169	9510a2a3-8186-46b0-ac25-d3760612aabc	2026-05-20 17:19:04.610754+00	2026-05-20 17:19:04.610754+00	\N	aal1	\N	\N	node	122.168.86.237	\N	\N	\N	\N	\N
+74ef32bf-3e1a-4138-ab42-584db9cd76da	cf2e5e84-fcde-4e13-936b-6ab146b8c638	2026-09-15 15:23:55.168927+00	2026-09-15 16:30:18.89151+00	\N	aal1	\N	2026-09-15 16:30:18.891407	Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36	223.188.68.107	\N	\N	\N	\N	\N
+bf67fa74-0b8e-48a4-9fa7-1543064760d2	cf2e5e84-fcde-4e13-936b-6ab146b8c638	2026-09-15 16:58:54.941295+00	2026-09-16 12:35:02.172091+00	\N	aal1	\N	2026-09-16 12:35:02.171996	node	98.93.185.21	\N	\N	\N	\N	\N
 \.
 
 
@@ -5108,14 +6420,17 @@ COPY auth.sso_providers (id, resource_id, created_at, updated_at, disabled) FROM
 --
 
 COPY auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, invited_at, confirmation_token, confirmation_sent_at, recovery_token, recovery_sent_at, email_change_token_new, email_change, email_change_sent_at, last_sign_in_at, raw_app_meta_data, raw_user_meta_data, is_super_admin, created_at, updated_at, phone, phone_confirmed_at, phone_change, phone_change_token, phone_change_sent_at, email_change_token_current, email_change_confirm_status, banned_until, reauthentication_token, reauthentication_sent_at, is_sso_user, deleted_at, is_anonymous) FROM stdin;
+00000000-0000-0000-0000-000000000000	3bd77851-510e-469a-ab79-87d591d90cad	authenticated	authenticated	harsh.ixora@gmail.com	$2a$10$eiu0wYqnQ164dx2zZKwOC.9y0oYlieH3RTrpp5NsOhx7Cyzs5FUd6	2026-03-01 17:27:48.849508+00	\N		2026-03-01 17:23:13.230507+00		\N			\N	2026-09-01 16:30:09.975421+00	{"provider": "email", "providers": ["email"]}	{"sub": "3bd77851-510e-469a-ab79-87d591d90cad", "name": "sgsgdsvybr", "role": "client", "email": "harsh.ixora@gmail.com", "image": "https://ywgclhmgavvipuupziwe.supabase.co/storage/v1/object/public/profiles/3bd77851-510e-469a-ab79-87d591d90cad/1776086543948.webp", "email_verified": true, "phone_verified": false}	\N	2026-03-01 17:23:13.154971+00	2026-09-01 17:48:43.016187+00	\N	\N			\N		0	\N		\N	f	\N	f
+00000000-0000-0000-0000-000000000000	c38b686a-a6f1-41ee-b7e2-5b7abb650fc5	authenticated	authenticated	harsh@yopmail.com	$2a$10$jVLaKo4hXBPkzT5.blapoubdHFvAVREi8ZpT/SoRa74pPX0j9OIT2	2026-08-30 12:57:06.42805+00	\N		\N		\N			\N	2026-08-30 12:57:18.664407+00	{"provider": "email", "providers": ["email"]}	{"sub": "c38b686a-a6f1-41ee-b7e2-5b7abb650fc5", "name": "Harsh  Testtttt", "role": "professional", "email": "harsh@yopmail.com", "email_verified": true, "phone_verified": false}	\N	2026-08-30 12:57:06.309772+00	2026-08-30 12:57:18.674017+00	\N	\N			\N		0	\N		\N	f	\N	f
+00000000-0000-0000-0000-000000000000	9510a2a3-8186-46b0-ac25-d3760612aabc	authenticated	authenticated	harsh1248gupta@gmail.com	$2a$10$KXcnnJjmYDoG/roL4wbkJOErFuMD66NhEMZFaN9ZdN.lWSqZFV9q6	2026-03-02 07:41:11.393403+00	\N		2026-03-02 07:41:00.399569+00		\N			\N	2026-07-02 09:15:08.745636+00	{"provider": "email", "providers": ["email"]}	{"sub": "9510a2a3-8186-46b0-ac25-d3760612aabc", "name": "Harsh", "role": "professional", "email": "harsh1248gupta@gmail.com", "image": "https://ywgclhmgavvipuupziwe.supabase.co/storage/v1/object/public/profiles/9510a2a3-8186-46b0-ac25-d3760612aabc/1776084934982.webp", "name_title": "Prof.", "email_verified": true, "phone_verified": false}	\N	2026-03-02 07:41:00.35222+00	2026-07-02 09:15:08.800862+00	\N	\N			\N		0	\N		\N	f	\N	f
+00000000-0000-0000-0000-000000000000	b9d2077d-69b6-44ba-8c5b-34f960c795e3	authenticated	authenticated	vishalcric.dav@gmail.com	$2a$10$t/w4.UC1Ci.6ZpWexufgMO1LxYWsCszCXhRD0ByacFAaD.lIhOnFK	2026-04-04 10:54:09.312503+00	\N		2026-04-04 10:53:15.188963+00		\N			\N	2026-06-24 17:48:39.952934+00	{"provider": "email", "providers": ["email"]}	{"sub": "b9d2077d-69b6-44ba-8c5b-34f960c795e3", "name": "Vishal Gupta", "role": "professional", "email": "vishalcric.dav@gmail.com", "image": "https://ywgclhmgavvipuupziwe.supabase.co/storage/v1/object/public/profiles/b9d2077d-69b6-44ba-8c5b-34f960c795e3/1777630856177.webp", "name_title": "Mr.", "email_verified": true, "phone_verified": false}	\N	2026-04-04 10:53:15.030113+00	2026-06-30 19:00:05.762796+00	\N	\N			\N		0	\N		\N	f	\N	f
+00000000-0000-0000-0000-000000000000	180a8a45-6ab0-4caf-b724-7e5e85056ec4	authenticated	authenticated	secondronak@gmail.com	$2a$10$OqS6jE/fm9IfA20Q5Ww2R.TxkUSlWDVsNvX7uX5mfgV1EV5jRz2yi	2026-07-03 02:46:19.575033+00	\N		\N		\N			\N	2026-07-03 03:29:43.216798+00	{"provider": "email", "providers": ["email"]}	{"sub": "180a8a45-6ab0-4caf-b724-7e5e85056ec4", "name": "Ronak  Gupta", "role": "client", "email": "secondronak@gmail.com", "email_verified": true, "phone_verified": false}	\N	2026-07-03 02:46:19.517219+00	2026-07-07 06:26:40.490068+00	\N	\N			\N		0	\N		\N	f	\N	f
 00000000-0000-0000-0000-000000000000	05cbe7bb-2908-4619-8fc8-0e2c82c8d792	authenticated	authenticated	harsh2901.websenor@gmail.com	$2a$10$uNjmy/DS4gjZgRhAbwmALuafjtcaadyNxK7UgqALKvwgltXBQtEzu	2026-04-04 13:53:16.240309+00	\N		2026-04-04 13:52:20.583033+00		\N			\N	2026-04-04 13:53:39.331215+00	{"provider": "email", "providers": ["email"]}	{"sub": "05cbe7bb-2908-4619-8fc8-0e2c82c8d792", "name": "Testing  news ", "role": "client", "email": "harsh2901.websenor@gmail.com", "email_verified": true, "phone_verified": false}	\N	2026-04-04 13:52:20.486304+00	2026-04-04 13:53:39.33732+00	\N	\N			\N		0	\N		\N	f	\N	f
-00000000-0000-0000-0000-000000000000	3bd77851-510e-469a-ab79-87d591d90cad	authenticated	authenticated	harsh.ixora@gmail.com	$2a$10$eiu0wYqnQ164dx2zZKwOC.9y0oYlieH3RTrpp5NsOhx7Cyzs5FUd6	2026-03-01 17:27:48.849508+00	\N		2026-03-01 17:23:13.230507+00		\N			\N	2026-06-14 07:40:02.593769+00	{"provider": "email", "providers": ["email"]}	{"sub": "3bd77851-510e-469a-ab79-87d591d90cad", "name": "sgsgdsvybr", "role": "client", "email": "harsh.ixora@gmail.com", "image": "https://ywgclhmgavvipuupziwe.supabase.co/storage/v1/object/public/profiles/3bd77851-510e-469a-ab79-87d591d90cad/1776086543948.webp", "email_verified": true, "phone_verified": false}	\N	2026-03-01 17:23:13.154971+00	2026-06-14 07:40:02.627083+00	\N	\N			\N		0	\N		\N	f	\N	f
+00000000-0000-0000-0000-000000000000	cf2e5e84-fcde-4e13-936b-6ab146b8c638	authenticated	authenticated	admin@healthcare.com	$2a$10$SKsI5nauSDzMqNTSwCnTZ.UeKvgUq0M5HpMvLC0N18oILqJve5a3.	2026-03-09 06:32:16.012695+00	\N		\N		\N			\N	2026-09-15 16:58:54.94084+00	{"provider": "email", "providers": ["email"]}	{"email_verified": true}	\N	2026-03-09 06:32:15.998703+00	2026-09-16 05:14:57.373082+00	\N	\N			\N		0	\N		\N	f	\N	f
 00000000-0000-0000-0000-000000000000	06db9b38-80e1-4933-b020-17d9c9dff899	authenticated	authenticated	mindfulhealiing@gmail.com	$2a$10$2wtuB9N6dAufdfdW86hG9OzRD17s9HHVn.aW3v8oMK63THEaujywC	2026-04-07 10:55:53.639503+00	\N		2026-04-07 10:55:23.377783+00		\N			\N	2026-04-07 10:56:50.175004+00	{"provider": "email", "providers": ["email"]}	{"sub": "06db9b38-80e1-4933-b020-17d9c9dff899", "name": "Lisha Khatri", "role": "professional", "email": "mindfulhealiing@gmail.com", "image": "https://ywgclhmgavvipuupziwe.supabase.co/storage/v1/object/public/profiles/06db9b38-80e1-4933-b020-17d9c9dff899/1775652368109.webp", "name_title": "Ms.", "email_verified": true, "phone_verified": false}	\N	2026-04-07 10:55:23.316713+00	2026-04-20 05:52:57.137124+00	\N	\N			\N		0	\N		\N	f	\N	f
-00000000-0000-0000-0000-000000000000	cf2e5e84-fcde-4e13-936b-6ab146b8c638	authenticated	authenticated	admin@healthcare.com	$2a$10$SKsI5nauSDzMqNTSwCnTZ.UeKvgUq0M5HpMvLC0N18oILqJve5a3.	2026-03-09 06:32:16.012695+00	\N		\N		\N			\N	2026-06-11 15:03:07.961399+00	{"provider": "email", "providers": ["email"]}	{"email_verified": true}	\N	2026-03-09 06:32:15.998703+00	2026-06-11 15:03:08.019574+00	\N	\N			\N		0	\N		\N	f	\N	f
-00000000-0000-0000-0000-000000000000	b9d2077d-69b6-44ba-8c5b-34f960c795e3	authenticated	authenticated	vishalcric.dav@gmail.com	$2a$10$t/w4.UC1Ci.6ZpWexufgMO1LxYWsCszCXhRD0ByacFAaD.lIhOnFK	2026-04-04 10:54:09.312503+00	\N		2026-04-04 10:53:15.188963+00		\N			\N	2026-05-16 09:25:37.454074+00	{"provider": "email", "providers": ["email"]}	{"sub": "b9d2077d-69b6-44ba-8c5b-34f960c795e3", "name": "Vishal Gupta", "role": "professional", "email": "vishalcric.dav@gmail.com", "image": "https://ywgclhmgavvipuupziwe.supabase.co/storage/v1/object/public/profiles/b9d2077d-69b6-44ba-8c5b-34f960c795e3/1777630856177.webp", "name_title": "Mr.", "email_verified": true, "phone_verified": false}	\N	2026-04-04 10:53:15.030113+00	2026-05-16 09:25:37.513967+00	\N	\N			\N		0	\N		\N	f	\N	f
-00000000-0000-0000-0000-000000000000	9510a2a3-8186-46b0-ac25-d3760612aabc	authenticated	authenticated	harsh1248gupta@gmail.com	$2a$10$KXcnnJjmYDoG/roL4wbkJOErFuMD66NhEMZFaN9ZdN.lWSqZFV9q6	2026-03-02 07:41:11.393403+00	\N		2026-03-02 07:41:00.399569+00		\N			\N	2026-06-14 07:12:37.654729+00	{"provider": "email", "providers": ["email"]}	{"sub": "9510a2a3-8186-46b0-ac25-d3760612aabc", "name": "Harsh", "role": "professional", "email": "harsh1248gupta@gmail.com", "image": "https://ywgclhmgavvipuupziwe.supabase.co/storage/v1/object/public/profiles/9510a2a3-8186-46b0-ac25-d3760612aabc/1776084934982.webp", "name_title": "Prof.", "email_verified": true, "phone_verified": false}	\N	2026-03-02 07:41:00.35222+00	2026-06-14 07:12:37.716462+00	\N	\N			\N		0	\N		\N	f	\N	f
 00000000-0000-0000-0000-000000000000	21ffa85f-d84e-49b0-be7f-062710fedf4f	authenticated	authenticated	aditya.jain00712@gmail.com	$2a$10$eoMP5D5AX8fhiOYlTrm9S.VzetutvCBf3/R2Eq7E2u34SSQ79KgYa	2026-05-01 10:36:18.645718+00	\N		2026-05-01 10:28:13.317568+00		\N			\N	2026-05-20 07:14:52.567994+00	{"provider": "email", "providers": ["email"]}	{"sub": "21ffa85f-d84e-49b0-be7f-062710fedf4f", "name": "Aditya Jain", "role": "professional", "email": "aditya.jain00712@gmail.com", "name_title": "Dr.", "email_verified": true, "phone_verified": false}	\N	2026-05-01 10:28:13.254445+00	2026-05-20 07:14:52.614558+00	\N	\N			\N		0	\N		\N	f	\N	f
 00000000-0000-0000-0000-000000000000	cef0b74f-ea58-429f-b67a-7e3758d333e9	authenticated	authenticated	xagela3703@gixpos.com	$2a$10$ccedI0fz1Z.NIgaCvC6esupafshZCeSeF.FWhwfWlq9/AMqATiM3C	2026-05-01 10:50:35.415384+00	\N		2026-05-01 10:50:16.265803+00		\N			\N	2026-05-18 08:00:04.48104+00	{"provider": "email", "providers": ["email"]}	{"sub": "cef0b74f-ea58-429f-b67a-7e3758d333e9", "name": "sdsdsdsdsddsd sdsddsd", "role": "professional", "email": "xagela3703@gixpos.com", "email_verified": true, "phone_verified": false}	\N	2026-05-01 10:50:16.128713+00	2026-05-18 08:00:04.536539+00	\N	\N			\N		0	\N		\N	f	\N	f
+00000000-0000-0000-0000-000000000000	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1	authenticated	authenticated	dakshita.aiesec@gmail.com	$2a$10$XyzG3goW.JLaTrTAWIzQCOtxnlTe0LnJOcY6GiZLuZkaRA7Kg8x3a	2026-08-31 07:53:00.29326+00	\N		\N		\N			\N	2026-09-01 04:34:01.395216+00	{"provider": "email", "providers": ["email"]}	{"sub": "aa63a21c-bb5a-482a-9cc6-fbb4965c6da1", "name": "Dakshita Bhardwaj", "role": "professional", "email": "dakshita.aiesec@gmail.com", "image": "https://ywgclhmgavvipuupziwe.supabase.co/storage/v1/object/public/profiles/aa63a21c-bb5a-482a-9cc6-fbb4965c6da1/1788167178858.webp", "email_verified": true, "phone_verified": false}	\N	2026-08-31 07:53:00.187046+00	2026-09-01 05:52:57.870716+00	\N	\N			\N		0	\N		\N	f	\N	f
 00000000-0000-0000-0000-000000000000	278dd7ce-5591-458b-bde4-396e619ecc9f	authenticated	authenticated	siddhant.sid1005@gmail.com	$2a$10$b2tEtzUOkkWSkpifYNxkJu0uQ9cmFkidBPo.KuxJPkyXj1kUiAyHK	2026-05-21 17:36:56.267801+00	\N		\N		\N			\N	2026-05-21 17:36:56.283879+00	{"provider": "email", "providers": ["email"]}	{"sub": "278dd7ce-5591-458b-bde4-396e619ecc9f", "name": "Siddhant Mukherjee", "role": "professional", "email": "siddhant.sid1005@gmail.com", "email_verified": true, "phone_verified": false}	\N	2026-05-21 17:36:56.18781+00	2026-05-21 17:36:56.307723+00	\N	\N			\N		0	\N		\N	f	\N	f
 00000000-0000-0000-0000-000000000000	6ee89e3c-d5cd-4788-a281-9459b6d4502d	authenticated	authenticated	ujjaineye@gmail.com	$2a$10$XADD717BD5dhOhtfnLA68uONlq/9tRdSvSY.0LQeh4WIVTvmxRAeq	2026-05-20 07:18:12.107835+00	\N		\N		\N			\N	2026-05-20 07:18:12.129311+00	{"provider": "email", "providers": ["email"]}	{"sub": "6ee89e3c-d5cd-4788-a281-9459b6d4502d", "name": "Rishabh  Jain", "role": "professional", "email": "ujjaineye@gmail.com", "email_verified": true, "phone_verified": false}	\N	2026-05-20 07:18:11.995381+00	2026-05-27 15:14:06.076622+00	\N	\N			\N		0	\N		\N	f	\N	f
 \.
@@ -5172,6 +6487,57 @@ a09a2988-433c-4b5d-835b-67fa99cbab22	newsletter.subscribed	New newsletter subscr
 be53acef-c826-4ab9-bb3e-6cfd7c8eee25	user.registered	New user registered	Siddhant Mukherjee (professional)	278dd7ce-5591-458b-bde4-396e619ecc9f	{"role": "professional", "email": "siddhant.sid1005@gmail.com", "user_id": "278dd7ce-5591-458b-bde4-396e619ecc9f"}	2026-05-21 18:47:22.656+00	2026-05-21 17:36:56.186569+00
 30528011-5854-4923-b025-ebdf3d805e67	guest.appointment_request	Guest consultation request	sgsgdsvybr sgsgdsvybr — 2026-06-06 10:00	3bd77851-510e-469a-ab79-87d591d90cad	{"city": "Ujjain", "email": "harsh.ixora@gmail.com", "state": "Ujjain", "category": "Rehabilitation counsellor", "professional_id": "b9d2077d-69b6-44ba-8c5b-34f960c795e3", "guest_appointment_id": "7df0864a-75d9-468a-ae06-db699483b0b5"}	2026-06-11 15:20:02.215+00	2026-06-05 15:24:14.75575+00
 a7b32a81-8128-4fbe-80fc-6010eb4ecedf	guest.appointment_request	Guest consultation request	sgsgdsvybr sgsgdsvybr — 2026-06-09 10:00	3bd77851-510e-469a-ab79-87d591d90cad	{"city": "Delhi", "email": "harsh.ixora@gmail.com", "state": "Delhi", "category": "Rehabilitation counsellor", "professional_id": "06db9b38-80e1-4933-b020-17d9c9dff899", "guest_appointment_id": "9f751df1-09b2-4bb3-9fc6-51ae75307659"}	2026-06-11 15:20:03.675+00	2026-06-05 15:07:23.179747+00
+795ca2ed-60d8-45ed-bcdf-10dc159d2ea8	user.registered	New user registered	sadasda asdasdadasd (client)	\N	{"role": "client", "email": "asdadasd@sdffg.sfgdfg", "user_id": "e2acc0b7-7c78-4079-835f-130b64df8a0b"}	\N	2026-06-16 11:55:29.828658+00
+2cc4d7ee-59d3-4a95-a08d-3baa961fe003	user.registered	New user registered	sdfsdfsdf sdf sdfsdf (client)	\N	{"role": "client", "email": "fsfdfsdfsf@dsfd.sdf", "user_id": "6857823a-3d0f-4aa6-ae0c-696ec07fb2bb"}	\N	2026-06-16 10:40:23.994195+00
+6f305764-b835-488e-bf93-a494603cf096	guest.appointment_request	Guest consultation request	sgsgdsvybr sgsgdsvybr — 2026-06-17 10:00	3bd77851-510e-469a-ab79-87d591d90cad	{"city": "Ujjain", "email": "harsh.ixora@gmail.com", "state": "Ujjain", "category": "Rehabilitation counsellor", "professional_id": "b9d2077d-69b6-44ba-8c5b-34f960c795e3", "guest_appointment_id": "bc46bbb0-929b-4f16-b07a-4aab889d22a6"}	\N	2026-06-16 12:39:14.186388+00
+597976bd-8400-4cc9-9634-a633f4944280	guest.appointment_request	Guest consultation request	sgsgdsvybr sgsgdsvybr — 2026-06-25 14:00	3bd77851-510e-469a-ab79-87d591d90cad	{"city": "Delhi", "email": "harsh.ixora@gmail.com", "state": "Delhi", "category": "Rehabilitation counsellor", "professional_id": "06db9b38-80e1-4933-b020-17d9c9dff899", "guest_appointment_id": "6841214b-366d-4c05-b320-ea5a23af706c"}	\N	2026-06-24 10:01:12.071015+00
+8ad0e308-6a3e-4805-a326-c55447421de8	guest.appointment_request	Guest consultation request	sgsgdsvybr sgsgdsvybr — 2026-06-27 13:00	3bd77851-510e-469a-ab79-87d591d90cad	{"city": "Ujjain", "email": "harsh.ixora@gmail.com", "state": "Ujjain", "category": "Rehabilitation counsellor", "professional_id": "b9d2077d-69b6-44ba-8c5b-34f960c795e3", "guest_appointment_id": "1dec4f1a-1269-4f0f-a3f3-a7a8b94d738e"}	\N	2026-06-24 10:37:48.623544+00
+95bfaa00-1df2-4c6a-ab9b-fdca22dc33fb	guest.appointment_request	Guest consultation request	sgsgdsvybr sgsgdsvybr — 2026-06-25 11:00	3bd77851-510e-469a-ab79-87d591d90cad	{"city": "Ujjain", "email": "harsh.ixora@gmail.com", "state": "Ujjain", "category": "Rehabilitation counsellor", "professional_id": "b9d2077d-69b6-44ba-8c5b-34f960c795e3", "guest_appointment_id": "d7d2dd84-c97c-47a3-a648-21daa9eaff75"}	\N	2026-06-24 11:46:11.918819+00
+92264689-a561-45fe-93c5-ed0298381f11	guest.appointment_request	Guest consultation request	sgsgdsvybr sgsgdsvybr — 2026-06-26 13:00	3bd77851-510e-469a-ab79-87d591d90cad	{"city": "Ujjain", "email": "harsh.ixora@gmail.com", "state": "Ujjain", "category": "Rehabilitation counsellor", "professional_id": "b9d2077d-69b6-44ba-8c5b-34f960c795e3", "guest_appointment_id": "369fdc87-35d5-4753-9cc4-7745ba148b3c"}	\N	2026-06-24 13:02:39.908319+00
+224116a8-bb9f-4a34-8282-020a7e4ff95c	guest.appointment_request	Guest consultation request	Vishal Gupta — 2026-06-25 12:00	b9d2077d-69b6-44ba-8c5b-34f960c795e3	{"city": "Ujjain", "email": "vishalcric.dav@gmail.com", "state": "Ujjain", "category": "Rehabilitation counsellor", "professional_id": "b9d2077d-69b6-44ba-8c5b-34f960c795e3", "guest_appointment_id": "deefd759-2348-4736-8c63-fa64762e5c37"}	\N	2026-06-24 17:18:58.880479+00
+ced62e9b-eb5a-4fc8-9764-0bd9000b1c8b	professional.calendar_slot_removed	Calendar: weekly slot removed	Harsh removed Tuesday 09:00–17:00.	9510a2a3-8186-46b0-ac25-d3760612aabc	{"section": "calendar", "actor_name": "Harsh", "actor_role": "professional", "day_of_week": 2}	\N	2026-06-25 11:39:15.459196+00
+ea266b05-199e-421d-ac87-28448fb4bd75	professional.calendar_slot_removed	Calendar: weekly slot removed	Harsh removed Wednesday 09:00–17:00.	9510a2a3-8186-46b0-ac25-d3760612aabc	{"section": "calendar", "actor_name": "Harsh", "actor_role": "professional", "day_of_week": 3}	\N	2026-06-25 11:39:17.605984+00
+0452eb8b-805c-4d2e-b90e-a488f9cec7a6	professional.calendar_slot_removed	Calendar: weekly slot removed	Harsh removed Thursday 09:00–17:58.	9510a2a3-8186-46b0-ac25-d3760612aabc	{"section": "calendar", "actor_name": "Harsh", "actor_role": "professional", "day_of_week": 4}	\N	2026-06-25 11:39:19.357007+00
+c9385ea0-07d0-4c58-a054-12bc5000903c	professional.calendar_slot_added	Calendar: new weekly slot	Harsh has updated Calendar · Friday from — to 11:00–19:00.	9510a2a3-8186-46b0-ac25-d3760612aabc	{"changes": [{"to": "11:00–19:00", "from": "—", "label": "Calendar · Friday"}], "section": "calendar", "actor_name": "Harsh", "actor_role": "professional", "day_of_week": 5}	\N	2026-06-25 11:39:31.574824+00
+da6970d6-a7b4-4d70-b9ed-9849ff47c9ad	guest.appointment_request	Guest consultation request	sgsgdsvybr sgsgdsvybr — 2026-06-27 11:00	3bd77851-510e-469a-ab79-87d591d90cad	{"city": "Ujjain", "email": "harsh.ixora@gmail.com", "state": "Ujjain", "category": "Rehabilitation counsellor", "professional_id": "b9d2077d-69b6-44ba-8c5b-34f960c795e3", "guest_appointment_id": "43e38d9c-0dea-4c8b-93e5-8b5090cc1a3e"}	\N	2026-06-25 14:40:51.391566+00
+2f213c8c-8462-496a-809d-48a6524e92cd	guest.appointment_request	Guest consultation request	sgsgdsvybr sgsgdsvybr — 2026-06-26 15:00	3bd77851-510e-469a-ab79-87d591d90cad	{"city": "Ujjain", "email": "harsh.ixora@gmail.com", "state": "Ujjain", "category": "Rehabilitation counsellor", "professional_id": "b9d2077d-69b6-44ba-8c5b-34f960c795e3", "guest_appointment_id": "ebc782c6-cef4-4975-b9cd-c63337fba70a"}	\N	2026-06-25 14:42:47.750842+00
+581c641e-aef9-49c1-94c5-a37b0e6d965c	guest.appointment_request	Guest consultation request	sgsgdsvybr sgsgdsvybr — 2026-06-26 11:00	3bd77851-510e-469a-ab79-87d591d90cad	{"city": "Ujjain", "email": "harsh.ixora@gmail.com", "state": "Ujjain", "category": "Rehabilitation counsellor", "professional_id": "b9d2077d-69b6-44ba-8c5b-34f960c795e3", "guest_appointment_id": "e1b6ccf7-3412-4427-a94d-58250aee8b22"}	\N	2026-06-25 14:48:22.247384+00
+bccb342d-d9e6-401c-b714-95db39f594ec	guest.appointment_request	Guest consultation request	sgsgdsvybr sgsgdsvybr — 2026-06-26 15:00	3bd77851-510e-469a-ab79-87d591d90cad	{"city": "Online", "email": "harsh.ixora@gmail.com", "state": "Online", "category": "General practice", "professional_id": "9510a2a3-8186-46b0-ac25-d3760612aabc", "guest_appointment_id": "a6b6905b-d8c7-46d9-96bf-07ee63d30b8f"}	\N	2026-06-25 15:11:24.772072+00
+d13fa0e4-1263-49da-bd0a-d7d1540f442d	guest.appointment_request	Guest consultation request	sgsgdsvybr sgsgdsvybr — 2026-06-26 12:00	3bd77851-510e-469a-ab79-87d591d90cad	{"city": "Hyderabad", "email": "harsh.ixora@gmail.com", "state": "Telangana", "category": "General practice", "professional_id": "9510a2a3-8186-46b0-ac25-d3760612aabc", "guest_appointment_id": "be8b6cf6-0a23-43fe-a67c-cc52167d9c7f"}	\N	2026-06-25 15:45:56.09002+00
+1d4ab3e9-de82-4db9-9929-6308a15bba30	guest.appointment_request	Guest consultation request	sgsgdsvybr sgsgdsvybr — 2026-07-03 12:00	3bd77851-510e-469a-ab79-87d591d90cad	{"city": "Online", "email": "harsh.ixora@gmail.com", "state": "Online", "category": "General practice", "professional_id": "9510a2a3-8186-46b0-ac25-d3760612aabc", "guest_appointment_id": "d273e8ef-4b56-404c-82b5-be26d7341117"}	\N	2026-06-26 05:09:31.124016+00
+6c01a967-322e-4527-b663-e66b7d3bbcdf	guest.appointment_request	Guest consultation request	sgsgdsvybr sgsgdsvybr — 2026-07-03 11:00	3bd77851-510e-469a-ab79-87d591d90cad	{"city": "Online", "email": "harsh.ixora@gmail.com", "state": "Online", "category": "General practice", "professional_id": "9510a2a3-8186-46b0-ac25-d3760612aabc", "guest_appointment_id": "9e1bdfdc-3c65-4273-a3d1-098c8dfde917"}	\N	2026-07-02 09:14:05.644475+00
+e600d349-af6f-4758-8669-7cecea0195c8	newsletter.subscribed	New newsletter subscription	secondronak@gmail.com subscribed to the newsletter.	\N	{"email": "secondronak@gmail.com", "status": "active", "subscriber_id": 17, "previous_status": null}	\N	2026-07-03 02:44:55.086575+00
+6a032715-9a0e-4593-83d5-1139e9ec4a18	user.registered	New user registered	Ronak  Gupta (client)	180a8a45-6ab0-4caf-b724-7e5e85056ec4	{"role": "client", "email": "secondronak@gmail.com", "user_id": "180a8a45-6ab0-4caf-b724-7e5e85056ec4"}	\N	2026-07-03 02:46:19.516452+00
+53892ed6-445b-4eca-a02c-20fa9f263bcc	guest.appointment_request	Guest consultation request	Ronak Gupta — 2026-07-03 11:00	180a8a45-6ab0-4caf-b724-7e5e85056ec4	{"city": "Ujjain", "email": "secondronak@gmail.com", "state": "Ujjain", "category": "Rehabilitation counsellor", "professional_id": "b9d2077d-69b6-44ba-8c5b-34f960c795e3", "guest_appointment_id": "73b32cf7-cc93-49fc-a9e4-dcdc4f8e80d4"}	\N	2026-07-03 02:56:57.188598+00
+c7546146-1274-42bc-8ab3-848a25484e67	user.registered	New user registered	Harsh  Testtttt (professional)	c38b686a-a6f1-41ee-b7e2-5b7abb650fc5	{"role": "professional", "email": "harsh@yopmail.com", "user_id": "c38b686a-a6f1-41ee-b7e2-5b7abb650fc5"}	\N	2026-08-30 12:57:06.305493+00
+f8be6457-e7d3-485b-8266-0ba6e25c1caa	user.registered	New user registered	Dakshita Bhardwaj (professional)	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1	{"role": "professional", "email": "dakshita.aiesec@gmail.com", "user_id": "aa63a21c-bb5a-482a-9cc6-fbb4965c6da1"}	2026-08-31 16:01:22.647+00	2026-08-31 07:53:00.18416+00
+d36ccad3-6a01-4f21-878f-6659ac7f9071	user.profile_image_updated	Profile photo updated	A user uploaded or changed their profile image.	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1	{}	2026-08-31 16:01:24.113+00	2026-08-31 09:06:22.797763+00
+6a6961a1-f51d-4cc2-8354-0087bc8e061c	professional.profile_updated	Professional: profile updated	Dakshita Bhardwaj has updated specialization from — to Psychologist.\nDakshita Bhardwaj has updated license number from — to ..\nDakshita Bhardwaj has updated bio from — to I am a psychologist, counsellor, and psychology educator with experience supporting children, adolescents, young adults, parents, and educators. My expertise includes emotional and behavioural concerns, stress and anxiety, self-esteem, relationships, academic challenges, coping skills, and personal growth. I follow a warm, empathetic, non-judgmental, and client-centred approach, creating a safe space for individuals to feel heard, develop self-awareness, strengthen coping strategies, and work towards meaningful change..\nDakshita Bhardwaj has updated years of experience from — to 3.\nDakshita Bhardwaj has updated consultation fee from — to 100000.\nDakshita Bhardwaj has updated city from — to Chandigarh.\nDakshita Bhardwaj has updated phone from — to +91 9289730605.	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1	{"changes": [{"to": "Psychologist", "label": "specialization"}, {"to": ".", "label": "license number"}, {"to": "I am a psychologist, counsellor, and psychology educator with experience supporting children, adolescents, young adults, parents, and educators. My expertise includes emotional and behavioural concerns, stress and anxiety, self-esteem, relationships, academic challenges, coping skills, and personal growth. I follow a warm, empathetic, non-judgmental, and client-centred approach, creating a safe space for individuals to feel heard, develop self-awareness, strengthen coping strategies, and work towards meaningful change.", "label": "bio"}, {"to": 3, "label": "years of experience"}, {"to": 100000, "label": "consultation fee"}, {"to": "Chandigarh", "label": "city"}, {"to": "+91 9289730605", "from": "—", "label": "phone"}], "section": "profile", "actor_name": "Dakshita Bhardwaj", "actor_role": "professional"}	2026-08-31 16:01:26.723+00	2026-08-31 09:16:27.978829+00
+061903c4-d6eb-4ef7-9ba6-ab107b48158c	professional.calendar_slot_added	Calendar: new weekly slot	Dakshita Bhardwaj has updated Calendar · Monday from — to 18:00–20:00.	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1	{"changes": [{"to": "18:00–20:00", "from": "—", "label": "Calendar · Monday"}], "section": "calendar", "actor_name": "Dakshita Bhardwaj", "actor_role": "professional", "day_of_week": 1}	\N	2026-09-01 04:35:47.496126+00
+b3ef0e00-151e-43b4-af96-1a2e40097e1b	professional.calendar_slot_added	Calendar: new weekly slot	Dakshita Bhardwaj has updated Calendar · Tuesday from — to 16:00–20:00.	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1	{"changes": [{"to": "16:00–20:00", "from": "—", "label": "Calendar · Tuesday"}], "section": "calendar", "actor_name": "Dakshita Bhardwaj", "actor_role": "professional", "day_of_week": 2}	\N	2026-09-01 04:56:31.006907+00
+354989da-cc5d-41c3-88a4-731bd96efe08	professional.calendar_slot_added	Calendar: new weekly slot	Dakshita Bhardwaj has updated Calendar · Wednesday from — to 16:00–20:00.	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1	{"changes": [{"to": "16:00–20:00", "from": "—", "label": "Calendar · Wednesday"}], "section": "calendar", "actor_name": "Dakshita Bhardwaj", "actor_role": "professional", "day_of_week": 3}	\N	2026-09-01 04:56:47.254929+00
+f0955118-b90e-4bbc-a563-d4008eaf5ace	professional.calendar_slot_added	Calendar: new weekly slot	Dakshita Bhardwaj has updated Calendar · Thursday from — to 16:00–20:00.	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1	{"changes": [{"to": "16:00–20:00", "from": "—", "label": "Calendar · Thursday"}], "section": "calendar", "actor_name": "Dakshita Bhardwaj", "actor_role": "professional", "day_of_week": 4}	\N	2026-09-01 04:57:00.898368+00
+2fcace32-32dd-4a9e-bd82-34f6127e5157	professional.calendar_slot_added	Calendar: new weekly slot	Dakshita Bhardwaj has updated Calendar · Friday from — to 16:00–20:00.	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1	{"changes": [{"to": "16:00–20:00", "from": "—", "label": "Calendar · Friday"}], "section": "calendar", "actor_name": "Dakshita Bhardwaj", "actor_role": "professional", "day_of_week": 5}	\N	2026-09-01 04:57:12.123667+00
+1f62227d-702e-4450-a3c2-341f965d645d	professional.calendar_slot_added	Availability: weekly slot updated	Dakshita Bhardwaj has updated Availability · Tuesday from 16:00–20:00 to 18:00–20:00.	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1	{"changes": [{"to": "18:00–20:00", "from": "16:00–20:00", "label": "Availability · Tuesday"}], "section": "availability", "actor_name": "Dakshita Bhardwaj", "actor_role": "professional", "day_of_week": 2}	\N	2026-09-01 04:57:26.429866+00
+51e17ced-288d-479d-aa91-9e778c0b08e6	professional.calendar_slot_added	Availability: weekly slot updated	Dakshita Bhardwaj has updated Availability · Wednesday from 16:00–20:00 to 18:00–20:00.	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1	{"changes": [{"to": "18:00–20:00", "from": "16:00–20:00", "label": "Availability · Wednesday"}], "section": "availability", "actor_name": "Dakshita Bhardwaj", "actor_role": "professional", "day_of_week": 3}	\N	2026-09-01 04:57:35.236285+00
+3383a686-2a45-48c6-a288-93f22b9caaf1	professional.calendar_slot_added	Availability: weekly slot updated	Dakshita Bhardwaj has updated Availability · Thursday from 16:00–20:00 to 18:00–20:00.	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1	{"changes": [{"to": "18:00–20:00", "from": "16:00–20:00", "label": "Availability · Thursday"}], "section": "availability", "actor_name": "Dakshita Bhardwaj", "actor_role": "professional", "day_of_week": 4}	\N	2026-09-01 04:57:43.184137+00
+e36aaa25-b6f6-411d-9b4f-e262644c7120	professional.calendar_slot_added	Availability: weekly slot updated	Dakshita Bhardwaj has updated Availability · Friday from 16:00–20:00 to 18:00–20:00.	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1	{"changes": [{"to": "18:00–20:00", "from": "16:00–20:00", "label": "Availability · Friday"}], "section": "availability", "actor_name": "Dakshita Bhardwaj", "actor_role": "professional", "day_of_week": 5}	\N	2026-09-01 04:57:51.54982+00
+810a64c0-08cc-4d3d-ac57-8a5b1b729e52	professional.qualification_uploaded	Credentials: new qualification	Dakshita Bhardwaj added a credential: B.A honours Applied Psychology — Amity University (2021).	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1	{"year": 2021, "degree": "B.A honours Applied Psychology", "section": "credentials", "actor_name": "Dakshita Bhardwaj", "actor_role": "professional", "institution": "Amity University"}	\N	2026-09-01 05:16:17.362218+00
+6bc6ea35-aa79-4433-b63c-61a29cdfa33d	professional.qualification_uploaded	Credentials: new qualification	Dakshita Bhardwaj added a credential: M.A Psychology — Panjab University (2023).	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1	{"year": 2023, "degree": "M.A Psychology", "section": "credentials", "actor_name": "Dakshita Bhardwaj", "actor_role": "professional", "institution": "Panjab University"}	\N	2026-09-01 05:17:45.886769+00
+ae6cd163-d289-4031-bfea-adf6fadc6098	professional.qualification_uploaded	Credentials: new qualification	Dakshita Bhardwaj added a credential: PG Diploma in Guidance and Counselling — Jamia Milia Islamia (2024).	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1	{"year": 2024, "degree": "PG Diploma in Guidance and Counselling", "section": "credentials", "actor_name": "Dakshita Bhardwaj", "actor_role": "professional", "institution": "Jamia Milia Islamia"}	\N	2026-09-01 05:56:57.155908+00
+e3b4d16a-6ce9-46eb-99fe-618f60ed4ae3	user.registered	New user registered	Harsh Gupta (professional)	\N	{"role": "professional", "email": "harsh.gupta@kadellabs.com", "user_id": "f6ddcdfe-d34e-45c8-9385-dfe6087fb849"}	\N	2026-09-15 15:42:50.347771+00
+18469dff-6e2b-4615-b180-a804fa5f1440	user.registered	New user registered	Harsh Gupta (professional)	\N	{"role": "professional", "email": "harsh.gupta@kadellabs.coma", "user_id": "a1e02a47-18f6-4a0c-acd7-fe861c0a8047"}	\N	2026-09-15 15:48:50.617665+00
+ce9b3f01-c41c-4985-8f80-9596a3ac1d28	user.registered	New user registered	Harsh Gupta (professional)	\N	{"role": "professional", "email": "harsh.gupta@kadellabs.com", "user_id": "11f3ff66-f0a8-492b-9860-e75ab930b4c9"}	\N	2026-09-15 16:38:49.361247+00
+\.
+
+
+--
+-- Data for Name: app_settings; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.app_settings (key, value, updated_at, updated_by) FROM stdin;
+booking	{"slot_hold_minutes": 10, "booking_advance_weeks": 2, "meeting_duration_minutes": 60}	2026-06-20 15:13:40.955515+00	\N
+registration	{"otp_max_attempts": 5, "email_otp_enabled": false, "resend_cooldown_seconds": 60}	2026-08-31 15:59:48.99+00	cf2e5e84-fcde-4e13-936b-6ab146b8c638
 \.
 
 
@@ -5235,6 +6601,35 @@ bef19f46-935e-4499-a362-ed132e879c9f	clinical-psychiatry-diagnosis-understanding
 
 
 --
+-- Data for Name: booking_orders; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.booking_orders (id, order_number, user_id, professional_id, amount_paise, currency, status, failure_reason, booking_snapshot, guest_appointment_id, payment_provider, provider_order_id, provider_payment_id, expires_at, paid_at, confirmed_at, created_at, updated_at, slot_reservation_id) FROM stdin;
+057b0817-e864-4adb-a580-4e57befa107e	HH-20260616-TX8PNZ	3bd77851-510e-469a-ab79-87d591d90cad	b9d2077d-69b6-44ba-8c5b-34f960c795e3	200000	INR	confirmed	\N	{"age": 23, "city": "Ujjain", "date": "2026-06-17", "time": "10:00", "email": "harsh.ixora@gmail.com", "phone": "7673648736", "state": "Ujjain", "message": "testing with payment", "category": "Rehabilitation counsellor", "lastName": "sgsgdsvybr", "firstName": "sgsgdsvybr", "deviceHash": "13890c8c24edf56136caed3229b58b81e35223da06cea5541c4685cb885bb60f"}	bc46bbb0-929b-4f16-b07a-4aab889d22a6	mock	\N	mock_057b0817e864_1781613553883	2026-06-16 12:48:42.125+00	2026-06-16 12:39:13.883+00	2026-06-16 12:39:28.396553+00	2026-06-16 12:38:42.229463+00	2026-06-16 12:39:28.396553+00	\N
+417e1f0a-d495-49a2-9c40-9be87f9f1683	HH-20260621-ZDNP6J	3bd77851-510e-469a-ab79-87d591d90cad	b9d2077d-69b6-44ba-8c5b-34f960c795e3	200000	INR	failed	expired	{"age": 0, "city": "Ujjain", "date": "2026-06-23", "time": "15:00", "email": "harsh.ixora@gmail.com", "phone": "7673648736", "state": "Ujjain", "message": "", "category": "Rehabilitation counsellor", "lastName": "sgsgdsvybr", "firstName": "sgsgdsvybr", "deviceHash": "4b064da56d595cbeabcaa80fdbf349375a08c256237a165b2c119261bac6977a"}	\N	mock	\N	\N	2026-06-21 14:24:37.538813+00	\N	\N	2026-06-21 14:14:44.696681+00	2026-06-22 12:43:50.248248+00	9bf1065f-e7fe-48bf-900c-cd9aa3bf3fb0
+d9629ca1-d58a-4566-956c-a5694b180592	HH-20260624-SJ82JE	3bd77851-510e-469a-ab79-87d591d90cad	06db9b38-80e1-4933-b020-17d9c9dff899	150000	INR	confirmed	\N	{"age": 0, "city": "Delhi", "date": "2026-06-25", "time": "14:00", "email": "harsh.ixora@gmail.com", "phone": "7673648736", "state": "Delhi", "message": "", "category": "Rehabilitation counsellor", "lastName": "sgsgdsvybr", "firstName": "sgsgdsvybr", "deviceHash": "d258c9c053af8617d048b50b664ee81b59b3c690dfb56fceada2cb9a96794374"}	6841214b-366d-4c05-b320-ea5a23af706c	razorpay	order_T5QaStJCakmw6r	pay_T5QaY1xo4ELlu2	2026-06-24 10:08:18.876976+00	2026-06-24 10:01:13.204+00	2026-06-24 10:01:30.343456+00	2026-06-24 09:58:22.122519+00	2026-06-24 10:01:30.343456+00	4a741a11-96e6-4686-ab7d-fffba6fb0461
+b93155bf-b78a-4d1c-935e-db816d79db5d	HH-20260624-YAE5QR	3bd77851-510e-469a-ab79-87d591d90cad	06db9b38-80e1-4933-b020-17d9c9dff899	150000	INR	failed	expired	{"age": 0, "city": "Delhi", "date": "2026-06-25", "time": "13:00", "email": "harsh.ixora@gmail.com", "phone": "7673648736", "state": "Delhi", "message": "", "category": "Rehabilitation counsellor", "lastName": "sgsgdsvybr", "firstName": "sgsgdsvybr", "deviceHash": "d258c9c053af8617d048b50b664ee81b59b3c690dfb56fceada2cb9a96794374"}	\N	razorpay	order_T5QJ98EBfSYpp5	\N	2026-06-24 09:50:39.220038+00	\N	\N	2026-06-24 09:40:46.706596+00	2026-06-24 09:50:39.453139+00	b248f8f3-961f-4492-8fa3-14f42f5c6de6
+db493319-637c-497b-8acf-eee5acc59105	HH-20260624-T2PBLE	3bd77851-510e-469a-ab79-87d591d90cad	b9d2077d-69b6-44ba-8c5b-34f960c795e3	200000	INR	failed	expired	{"age": 0, "city": "Ujjain", "date": "2026-06-26", "time": "12:00", "email": "harsh.ixora@gmail.com", "phone": "7673648736", "state": "Ujjain", "message": "", "category": "Rehabilitation counsellor", "lastName": "sgsgdsvybr", "firstName": "sgsgdsvybr", "deviceHash": "d258c9c053af8617d048b50b664ee81b59b3c690dfb56fceada2cb9a96794374"}	\N	razorpay	order_T5R1fvOAJotPQr	\N	2026-06-24 10:36:22.132543+00	\N	\N	2026-06-24 10:26:27.73934+00	2026-06-24 10:37:23.695631+00	916cfed6-fa50-46b1-bc52-0004a698d919
+b28cf4da-368f-43a3-ab05-2a40fc56d59a	HH-20260624-TXN4ST	3bd77851-510e-469a-ab79-87d591d90cad	b9d2077d-69b6-44ba-8c5b-34f960c795e3	200000	INR	confirmed	\N	{"age": 0, "city": "Ujjain", "date": "2026-06-27", "time": "13:00", "email": "harsh.ixora@gmail.com", "phone": "7673648736", "state": "Ujjain", "message": "", "category": "Rehabilitation counsellor", "lastName": "sgsgdsvybr", "firstName": "sgsgdsvybr", "deviceHash": "d258c9c053af8617d048b50b664ee81b59b3c690dfb56fceada2cb9a96794374"}	1dec4f1a-1269-4f0f-a3f3-a7a8b94d738e	razorpay	order_T5RDD0nwyaDtpb	pay_T5RDL6bt8g9vhM	2026-06-24 10:47:17.920354+00	2026-06-24 10:37:49.631+00	2026-06-24 10:38:04.160228+00	2026-06-24 10:37:22.808709+00	2026-06-24 10:38:04.160228+00	e02205f8-5483-4df3-b04f-dcb25cef3ccb
+ed70f4d8-ce65-4571-a62c-12042efd88f7	HH-20260624-ZH7SYA	3bd77851-510e-469a-ab79-87d591d90cad	b9d2077d-69b6-44ba-8c5b-34f960c795e3	200000	INR	failed	expired	{"age": 0, "city": "Ujjain", "date": "2026-06-25", "time": "11:00", "email": "harsh.ixora@gmail.com", "phone": "7673648736", "state": "Ujjain", "message": "", "category": "Rehabilitation counsellor", "lastName": "sgsgdsvybr", "firstName": "sgsgdsvybr", "deviceHash": "0ac75d0766b59acffdc729a155508f38283f50dd25f3ce27703cd2bf7d8a2c3e"}	\N	razorpay	\N	\N	2026-06-24 11:23:08.250664+00	\N	\N	2026-06-24 11:13:12.969994+00	2026-06-24 11:45:43.127596+00	6f1eca20-9485-4337-8361-43b434155e2f
+ed3ecace-3d49-42a7-b2f7-f890f3e2e466	HH-20260624-2X0N3S	3bd77851-510e-469a-ab79-87d591d90cad	b9d2077d-69b6-44ba-8c5b-34f960c795e3	200000	INR	failed	expired	{"age": 0, "city": "Ujjain", "date": "2026-06-25", "time": "11:00", "email": "harsh.ixora@gmail.com", "phone": "7673648736", "state": "Ujjain", "message": "", "category": "Rehabilitation counsellor", "lastName": "sgsgdsvybr", "firstName": "sgsgdsvybr", "deviceHash": "0ac75d0766b59acffdc729a155508f38283f50dd25f3ce27703cd2bf7d8a2c3e"}	\N	razorpay	\N	\N	2026-06-24 11:23:08.250664+00	\N	\N	2026-06-24 11:14:18.436066+00	2026-06-24 11:45:43.127596+00	6f1eca20-9485-4337-8361-43b434155e2f
+089316d9-4e8a-44e9-8fe4-ddce4584b479	HH-20260624-F32DIN	3bd77851-510e-469a-ab79-87d591d90cad	b9d2077d-69b6-44ba-8c5b-34f960c795e3	200000	INR	failed	expired	{"age": 0, "city": "Ujjain", "date": "2026-06-25", "time": "11:00", "email": "harsh.ixora@gmail.com", "phone": "7673648736", "state": "Ujjain", "message": "", "category": "Rehabilitation counsellor", "lastName": "sgsgdsvybr", "firstName": "sgsgdsvybr", "deviceHash": "0ac75d0766b59acffdc729a155508f38283f50dd25f3ce27703cd2bf7d8a2c3e"}	\N	razorpay	\N	\N	2026-06-24 11:23:08.250664+00	\N	\N	2026-06-24 11:17:51.568099+00	2026-06-24 11:45:43.127596+00	6f1eca20-9485-4337-8361-43b434155e2f
+10183549-a96f-479b-84e8-73adbffda9dd	HH-20260624-NHAVDB	3bd77851-510e-469a-ab79-87d591d90cad	b9d2077d-69b6-44ba-8c5b-34f960c795e3	200000	INR	failed	expired	{"age": 0, "city": "Ujjain", "date": "2026-06-26", "time": "12:00", "email": "harsh.ixora@gmail.com", "phone": "7673648736", "state": "Ujjain", "message": "", "category": "Rehabilitation counsellor", "lastName": "sgsgdsvybr", "firstName": "sgsgdsvybr", "deviceHash": "d258c9c053af8617d048b50b664ee81b59b3c690dfb56fceada2cb9a96794374"}	\N	razorpay	\N	\N	2026-06-24 11:39:36.134582+00	\N	\N	2026-06-24 11:29:39.673311+00	2026-06-24 11:45:43.127596+00	a308522d-b084-46e3-8bfa-58de28e8c5b7
+3eaf87b5-7875-443b-86eb-7e1251366666	HH-20260624-1JR853	b9d2077d-69b6-44ba-8c5b-34f960c795e3	b9d2077d-69b6-44ba-8c5b-34f960c795e3	200000	INR	confirmed	\N	{"age": 26, "city": "Ujjain", "date": "2026-06-25", "time": "12:00", "email": "vishalcric.dav@gmail.com", "phone": "9981322736", "state": "Ujjain", "message": "", "category": "Rehabilitation counsellor", "lastName": "Gupta", "firstName": "Vishal", "deviceHash": "6f248d1e6b72893dddf9b0c2b2be1477f2f8c5d08a2ebf6cec57d475a5fe4ae6"}	deefd759-2348-4736-8c63-fa64762e5c37	razorpay	order_T5Y2dDjaKxkOZQ	pay_T5Y31FM3N7kXRP	2026-06-24 17:28:06.628989+00	2026-06-24 17:18:57.613+00	2026-06-24 17:19:15.456994+00	2026-06-24 17:18:12.952447+00	2026-06-24 17:19:15.456994+00	55f324d5-e5fa-492c-af4b-e85d25827a3f
+e8132c34-2159-4515-9cd4-3438e931ec14	HH-20260624-2P93ZG	3bd77851-510e-469a-ab79-87d591d90cad	b9d2077d-69b6-44ba-8c5b-34f960c795e3	200000	INR	confirmed	\N	{"age": 0, "city": "Ujjain", "date": "2026-06-25", "time": "11:00", "email": "harsh.ixora@gmail.com", "phone": "7673648736", "state": "Ujjain", "message": "", "category": "Rehabilitation counsellor", "lastName": "sgsgdsvybr", "firstName": "sgsgdsvybr", "deviceHash": "e04991207777b5f0235851d0f2ac3ea868fd2ecfcb53eac0c142427ac5bcbfda"}	d7d2dd84-c97c-47a3-a648-21daa9eaff75	razorpay	order_T5SNNlugSCoJvP	pay_T5SNWvHhKPXUGU	2026-06-24 11:55:38.53408+00	2026-06-24 11:46:12.702+00	2026-06-24 11:46:24.788775+00	2026-06-24 11:45:42.432787+00	2026-06-24 11:46:24.788775+00	d63fec37-77a3-43eb-b0b9-e6217bc0b5d2
+5d375d57-4592-4d06-9579-68ff5871ab85	HH-20260624-ALBLGK	3bd77851-510e-469a-ab79-87d591d90cad	b9d2077d-69b6-44ba-8c5b-34f960c795e3	200000	INR	confirmed	\N	{"age": 0, "city": "Ujjain", "date": "2026-06-26", "time": "13:00", "email": "harsh.ixora@gmail.com", "phone": "7673648736", "state": "Ujjain", "message": "", "category": "Rehabilitation counsellor", "lastName": "sgsgdsvybr", "firstName": "sgsgdsvybr", "deviceHash": "52a30ca2e0f4fd70724d1d90fbbfd0be49eeec09e617a54508a453845e7bf039"}	369fdc87-35d5-4753-9cc4-7745ba148b3c	razorpay	order_T5TgENnVOwypE7	pay_T5TgM2qpggzvfs	2026-06-24 13:12:09.515403+00	2026-06-24 13:02:39.228+00	2026-06-24 13:02:53.191802+00	2026-06-24 13:02:13.944419+00	2026-06-24 13:02:53.191802+00	3f2ab259-79d5-446b-bd18-ffde787dd5da
+fc74d6a9-8be7-485d-a3cc-1748da0e7cb1	HH-20260625-RPW1J3	3bd77851-510e-469a-ab79-87d591d90cad	b9d2077d-69b6-44ba-8c5b-34f960c795e3	200000	INR	failed	fulfillment_error	{"age": 0, "city": "Ujjain", "date": "2026-06-27", "time": "11:00", "email": "harsh.ixora@gmail.com", "phone": "7673648736", "state": "Ujjain", "message": "tested", "category": "Rehabilitation counsellor", "lastName": "sgsgdsvybr", "firstName": "sgsgdsvybr", "deviceHash": "57a3e9cb7be4a4b9fbfed180769bed0c5909fd4d5d112f1298192363e8ea44a1", "sharedPrescriptionIds": ["19ed1951-c426-4ebd-bbf0-3d459cb03089"], "sharePrescriptionsConsent": true}	\N	razorpay	order_T5tt00eOEW1hDJ	pay_T5ttADjuifsHB3	2026-06-25 14:50:10.221931+00	2026-06-25 14:40:53.004+00	\N	2026-06-25 14:40:21.408159+00	2026-06-25 14:40:53.038361+00	8e89aa8d-7843-4cb1-b7c0-850663edcb22
+52fdd06d-09b7-4910-b961-513287f7c366	HH-20260625-H6FGUX	3bd77851-510e-469a-ab79-87d591d90cad	b9d2077d-69b6-44ba-8c5b-34f960c795e3	200000	INR	failed	fulfillment_error	{"age": 0, "city": "Ujjain", "date": "2026-06-26", "time": "15:00", "email": "harsh.ixora@gmail.com", "phone": "7673648736", "state": "Ujjain", "message": "", "category": "Rehabilitation counsellor", "lastName": "sgsgdsvybr", "firstName": "sgsgdsvybr", "deviceHash": "57a3e9cb7be4a4b9fbfed180769bed0c5909fd4d5d112f1298192363e8ea44a1", "sharedPrescriptionIds": ["19ed1951-c426-4ebd-bbf0-3d459cb03089"], "sharePrescriptionsConsent": true}	\N	razorpay	order_T5tv61nRL8GZok	pay_T5tvBzhWPGzYga	2026-06-25 14:52:13.220975+00	2026-06-25 14:42:49.113+00	\N	2026-06-25 14:42:20.637619+00	2026-06-25 14:42:49.882346+00	6e7a30a1-e789-4cfd-8a2e-377ac27afa0a
+f06df669-b813-4dae-a766-9a95671c5b1d	HH-20260625-Q6QG2L	3bd77851-510e-469a-ab79-87d591d90cad	b9d2077d-69b6-44ba-8c5b-34f960c795e3	200000	INR	confirmed	\N	{"age": 0, "city": "Ujjain", "date": "2026-06-26", "time": "11:00", "email": "harsh.ixora@gmail.com", "phone": "7673648736", "state": "Ujjain", "message": "", "category": "Rehabilitation counsellor", "lastName": "sgsgdsvybr", "firstName": "sgsgdsvybr", "deviceHash": "57a3e9cb7be4a4b9fbfed180769bed0c5909fd4d5d112f1298192363e8ea44a1", "sharedPrescriptionIds": ["19ed1951-c426-4ebd-bbf0-3d459cb03089"], "sharePrescriptionsConsent": true}	e1b6ccf7-3412-4427-a94d-58250aee8b22	razorpay	order_T5u11nwWgZZ2dZ	pay_T5u18tawsOJxP3	2026-06-25 14:57:47.663718+00	2026-06-25 14:48:24.113+00	2026-06-25 14:49:29.672934+00	2026-06-25 14:47:57.3264+00	2026-06-25 14:49:29.672934+00	831a9447-bacf-4e83-be37-20dd5ac871fd
+d41edd92-4ac8-4f89-92b4-c3a881e2da09	HH-20260625-U0USNS	3bd77851-510e-469a-ab79-87d591d90cad	9510a2a3-8186-46b0-ac25-d3760612aabc	50000	INR	confirmed	\N	{"age": 0, "city": "Online", "date": "2026-06-26", "time": "15:00", "email": "harsh.ixora@gmail.com", "phone": "7673648736", "state": "Online", "message": "", "category": "General practice", "lastName": "sgsgdsvybr", "firstName": "sgsgdsvybr", "deviceHash": "57a3e9cb7be4a4b9fbfed180769bed0c5909fd4d5d112f1298192363e8ea44a1", "sharedPrescriptionIds": ["19ed1951-c426-4ebd-bbf0-3d459cb03089"], "sharePrescriptionsConsent": true}	a6b6905b-d8c7-46d9-96bf-07ee63d30b8f	razorpay	order_T5uPC9sriFnz6x	pay_T5uPOim3ZnNT7P	2026-06-25 15:20:45.873197+00	2026-06-25 15:11:26.246+00	2026-06-25 15:12:40.544291+00	2026-06-25 15:10:50.297866+00	2026-06-25 15:12:40.544291+00	44d18145-c849-4cdc-ae30-e5f3cb09fec5
+76c1c9f8-fee1-4a5b-84ea-09a2ff219fb6	HH-20260625-W5F5D3	3bd77851-510e-469a-ab79-87d591d90cad	9510a2a3-8186-46b0-ac25-d3760612aabc	50000	INR	failed	fulfillment_error	{"age": 56, "city": "Hyderabad", "date": "2026-06-26", "time": "12:00", "email": "harsh.ixora@gmail.com", "phone": "7673648736", "state": "Telangana", "message": "", "category": "General practice", "lastName": "sgsgdsvybr", "firstName": "sgsgdsvybr", "deviceHash": "01f6d066e955ec7733b26c56bd00fbc30284ea4340b5d393081aa987e6d14e8e", "sharedPrescriptionIds": ["19ed1951-c426-4ebd-bbf0-3d459cb03089"], "sharePrescriptionsConsent": true}	\N	razorpay	order_T5uzp1lbyHyDVX	pay_T5uzvXvgsgc1Ob	2026-06-25 15:55:21.730101+00	2026-06-25 15:45:55.073+00	\N	2026-06-25 15:45:29.941049+00	2026-06-25 15:45:58.257263+00	342e1b8e-82b1-45f2-b4e3-bdbd087f0bae
+cc5d68a9-33a6-4a84-b285-d59fb9570309	HH-20260626-DO4XMM	3bd77851-510e-469a-ab79-87d591d90cad	9510a2a3-8186-46b0-ac25-d3760612aabc	50000	INR	confirmed	\N	{"age": 0, "city": "Online", "date": "2026-07-03", "time": "12:00", "email": "harsh.ixora@gmail.com", "phone": "7673648736", "state": "Online", "message": "", "category": "General practice", "lastName": "sgsgdsvybr", "firstName": "sgsgdsvybr", "deviceHash": "d258c9c053af8617d048b50b664ee81b59b3c690dfb56fceada2cb9a96794374", "sharedPrescriptionIds": ["19ed1951-c426-4ebd-bbf0-3d459cb03089"], "sharePrescriptionsConsent": true}	d273e8ef-4b56-404c-82b5-be26d7341117	razorpay	order_T68gZKTdwsQdNq	pay_T68giio1QXZSHX	2026-06-26 05:18:52.41276+00	2026-06-26 05:09:30.923+00	2026-06-26 05:09:55.395975+00	2026-06-26 05:08:59.535289+00	2026-06-26 05:09:55.395975+00	896b6098-bf02-462e-93f8-01d42151c1a1
+0968b18a-ab83-4078-9d0c-bc69a9e9ac13	HH-20260702-9123E6	3bd77851-510e-469a-ab79-87d591d90cad	9510a2a3-8186-46b0-ac25-d3760612aabc	50000	INR	confirmed	\N	{"age": 0, "city": "Online", "date": "2026-07-03", "time": "11:00", "email": "harsh.ixora@gmail.com", "phone": "7673648736", "state": "Online", "message": "", "category": "General practice", "lastName": "sgsgdsvybr", "firstName": "sgsgdsvybr", "deviceHash": "0ac75d0766b59acffdc729a155508f38283f50dd25f3ce27703cd2bf7d8a2c3e", "sharedPrescriptionIds": ["19ed1951-c426-4ebd-bbf0-3d459cb03089"], "sharePrescriptionsConsent": true}	9e1bdfdc-3c65-4273-a3d1-098c8dfde917	razorpay	order_T8a3hwKpEizweK	pay_T8a3r3HC8JLV5o	2026-07-02 09:23:31.293376+00	2026-07-02 09:14:04.661+00	2026-07-02 09:14:20.32204+00	2026-07-02 09:13:37.189538+00	2026-07-02 09:14:20.32204+00	75aa0a26-3d04-469f-a473-3bf0465e3522
+829a71ea-ca8f-46ab-9066-363680f822b6	HH-20260703-9TIJ66	180a8a45-6ab0-4caf-b724-7e5e85056ec4	b9d2077d-69b6-44ba-8c5b-34f960c795e3	200000	INR	confirmed	\N	{"age": 0, "city": "Ujjain", "date": "2026-07-03", "time": "11:00", "email": "secondronak@gmail.com", "phone": "7605993665", "state": "Ujjain", "message": "Helloooo bhai log ", "category": "Rehabilitation counsellor", "lastName": "Gupta", "firstName": "Ronak", "deviceHash": "2730e81b6022c16ea5526af84ab33bd9c35fd49eecc85cad4ecc9c18ab8ad4c3", "sharedPrescriptionIds": [], "sharePrescriptionsConsent": false}	73b32cf7-cc93-49fc-a9e4-dcdc4f8e80d4	razorpay	order_T8sALKeswFy5WA	pay_T8sAXA2iADNgsX	2026-07-03 03:06:03.664138+00	2026-07-03 02:56:55.75+00	2026-07-03 02:57:09.287696+00	2026-07-03 02:56:22.350318+00	2026-07-03 02:57:09.287696+00	13090a3c-bccc-4e38-84dc-779b9716f1ff
+\.
+
+
+--
 -- Data for Name: client_medical_profiles; Type: TABLE DATA; Schema: public; Owner: -
 --
 
@@ -5272,22 +6667,49 @@ COPY public.google_meet_events (id, created_by, google_event_id, meet_link, html
 
 
 --
+-- Data for Name: guest_appointment_prescription_shares; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.guest_appointment_prescription_shares (id, guest_appointment_id, source_guest_appointment_id, consented_at, created_by) FROM stdin;
+25ccf77d-5631-49c9-ab69-a5b0a34dc4fe	e1b6ccf7-3412-4427-a94d-58250aee8b22	19ed1951-c426-4ebd-bbf0-3d459cb03089	2026-06-25 14:48:23.326731+00	3bd77851-510e-469a-ab79-87d591d90cad
+92887644-0397-406d-bbf1-bc9f7c3aac9a	a6b6905b-d8c7-46d9-96bf-07ee63d30b8f	19ed1951-c426-4ebd-bbf0-3d459cb03089	2026-06-25 15:11:34.6698+00	3bd77851-510e-469a-ab79-87d591d90cad
+c547fc06-9680-4606-92d5-31de49301261	be8b6cf6-0a23-43fe-a67c-cc52167d9c7f	19ed1951-c426-4ebd-bbf0-3d459cb03089	2026-06-25 15:45:57.348556+00	3bd77851-510e-469a-ab79-87d591d90cad
+c7a46c40-ea41-43d7-bbfd-7037abe8bd3d	d273e8ef-4b56-404c-82b5-be26d7341117	19ed1951-c426-4ebd-bbf0-3d459cb03089	2026-06-26 05:09:32.945087+00	3bd77851-510e-469a-ab79-87d591d90cad
+dd8a2502-9044-42f3-97ed-f1c2a0fa254a	9e1bdfdc-3c65-4273-a3d1-098c8dfde917	19ed1951-c426-4ebd-bbf0-3d459cb03089	2026-07-02 09:14:08.383876+00	3bd77851-510e-469a-ab79-87d591d90cad
+\.
+
+
+--
 -- Data for Name: guest_appointments; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-COPY public.guest_appointments (id, first_name, last_name, age, phone, email, category, state, city, appointment_date, appointment_time, message, created_at, created_by, professional_id, calendar_invite_url, prescription_html, prescription_updated_at) FROM stdin;
-2ad25f25-c680-4e32-bf9d-0bdea013a313	Harsh	Gupta	43	8787878878	harsh.ixora@gmail.com	Mental Health	Rajasthan	Kota	2026-05-01	09:25	sdsddsdsdddsdsdsd	2026-04-30 15:52:33.787814+00	3bd77851-510e-469a-ab79-87d591d90cad	06db9b38-80e1-4933-b020-17d9c9dff899	https://calendar.google.com/calendar/render?action=TEMPLATE&text=Consultation+Meeting&dates=20260501T035500Z%2F20260501T045500Z&add=harsh.ixora%40gmail.com&add=mindfulhealiing%40gmail.com	\N	\N
-2cde652d-e3ab-4404-a947-e7da58552670	Harsh	Gfdf 	34	4343434343	dkfkdf@fksefk.aaawea	Bone & Joint Pain	Rajasthan	Udaipur	2026-04-01	08:33	testing 	2026-03-29 12:01:15.808907+00	\N	06db9b38-80e1-4933-b020-17d9c9dff899	https://calendar.google.com/calendar/render?action=TEMPLATE&text=Consultation+Meeting&dates=20260401T030300Z%2F20260401T040300Z&add=dkfkdf%40fksefk.aaawea&add=mindfulhealiing%40gmail.com	\N	\N
-8c8b430b-06d9-4e22-8122-5ea7514feed6	Mansi	Meena	27	7988425220	mansimeena2326@gmail.com	Mental Health	Chandigarh	Chandigarh	2026-05-08	11:00		2026-05-07 18:59:45.259668+00	8a5ec858-3b61-453a-aa19-008680673ebc	b9d2077d-69b6-44ba-8c5b-34f960c795e3	https://calendar.google.com/calendar/render?action=TEMPLATE&text=Consultation+Meeting&dates=20260508T053000Z%2F20260508T063000Z&add=mansimeena2326%40gmail.com&add=vishalcric.dav%40gmail.com	\N	\N
-cd4ce140-0be5-40d3-87f7-0f556e5924bd	Mansi	Meena	27	7988425220	mansimeena2326@gmail.com	Mental Health	Chandigarh	Chandigarh	2026-05-08	11:00		2026-05-07 19:00:16.803107+00	8a5ec858-3b61-453a-aa19-008680673ebc	b9d2077d-69b6-44ba-8c5b-34f960c795e3	https://calendar.google.com/calendar/render?action=TEMPLATE&text=Consultation+Meeting&dates=20260508T053000Z%2F20260508T063000Z&add=mansimeena2326%40gmail.com&add=vishalcric.dav%40gmail.com	\N	\N
-95791710-98a1-4458-b211-c636d992833e	Charchita 	Gupta	28	9425962160	charchita1597@gmail.com	Women's Health	Madhya Pradesh	Indore	2026-05-23	15:30		2026-05-15 05:21:42.490288+00	\N	\N	\N	\N	\N
-6fb3a098-a9d3-42f6-984c-6b9ffadc2997	Charchita 	Gupta	28	9425962160	charchita1597@gmail.com	Women's Health	Madhya Pradesh	Indore	2026-05-23	15:30		2026-05-15 05:21:43.691149+00	\N	\N	\N	\N	\N
-eac11ef4-88e4-422f-a52b-7ecd0e4d9f9b	sdsdsdsdsddsd	sdsddsd	34	3434343434	xagela3703@gixpos.com	Rehabilitation counsellor	Ujjain	Ujjain	2026-05-22	14:00	teefsfsdfd fbvdfvefe rfrrredg fdgdfg	2026-05-16 11:37:44.248022+00	cef0b74f-ea58-429f-b67a-7e3758d333e9	b9d2077d-69b6-44ba-8c5b-34f960c795e3	\N	\N	\N
-ef5bb75f-d628-4b2c-8c57-177f7f143296	sdsdsdsdsddsd	sdsddsd	23	2324342325	xagela3703@gixpos.com	Rehabilitation counsellor	Ujjain	Ujjain	2026-05-29	14:00	ererer wer et ert er	2026-05-16 11:42:35.051972+00	cef0b74f-ea58-429f-b67a-7e3758d333e9	b9d2077d-69b6-44ba-8c5b-34f960c795e3	https://meet.jit.si/HealthHere-ef5bb75fd628	\N	\N
-8e929f26-402f-4fd2-845f-da7c2fd32bda	Harsh	Gupta	34	2354234523	harsh.ixora@gmail.com	Mental Health	Madhya Pradesh	Indore	2026-05-26	18:00	this is the without login testing 	2026-05-16 12:04:35.702595+00	\N	9510a2a3-8186-46b0-ac25-d3760612aabc	https://meet.jit.si/HealthHere-8e929f26402f	\N	\N
-19ed1951-c426-4ebd-bbf0-3d459cb03089	Harsh	Gupta	34	4344343444	harsh.ixora@gmail.com	Psychiatric Care	Rajasthan	Udaipur	2026-03-26	03:24	sdsdsd	2026-03-22 09:59:12.359493+00	3bd77851-510e-469a-ab79-87d591d90cad	9510a2a3-8186-46b0-ac25-d3760612aabc	https://meet.jit.si/HealthHere-19ed1951c426	<p class="mb-1 text-[14px] leading-relaxed text-slate-800" style="text-align: center;"><b><strong class="font-bold" style="white-space: pre-wrap;">Harsh Gupta</strong></b></p><p class="mb-1 text-[14px] leading-relaxed text-slate-800" style="text-align: center;"><span style="white-space: pre-wrap;">33/515, Kotri, Kota, 324007 (Raj.)</span></p><p class="mb-1 text-[14px] leading-relaxed text-slate-800" style="text-align: center;"><span style="white-space: pre-wrap;"> +91 8764485661  </span><a href="mailto:harsh1248gupta@gmail.com" class="text-indigo-600 underline underline-offset-2"><span style="white-space: pre-wrap;">harsh1248gupta@gmail.com  harsh29.vercel.app</span></a></p><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><br></p><h1 class="text-2xl font-bold mb-2 text-slate-900"><b><strong class="font-bold" style="white-space: pre-wrap;">SUMMARY</strong></b></h1><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><span style="white-space: pre-wrap;">Experienced Flutter Developer with 3 years of developing and deploying high- performance mobile applications for Android and iOS using Flutter, Dart, Java, Kotlin, and Swift. Skilled in MVVM, MVC, and multithreading for responsive and scalable apps.</span></p><p class="mb-1 text-[14px] leading-relaxed text-slate-800" style="text-align: justify;"><span style="white-space: pre-wrap;">Proficient in Flutter, Firebase, Android SDK, iOS SDK, and back-end technologies. Strong background in fintech, educational, and e-commerce applications, with a focus on clean, maintainable, and user-friendly solutions</span></p><h1 class="text-2xl font-bold mb-2 text-slate-900"><b><strong class="font-bold" style="white-space: pre-wrap;">EDUCATION</strong></b></h1><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><b><strong class="font-bold" style="white-space: pre-wrap;">CAREER POINT UNIVERSITY</strong></b><span style="white-space: pre-wrap;">\t</span><span style="white-space: pre-wrap;">2019 - 2023</span></p><h2 class="text-xl font-bold mb-2 text-slate-900"><i><em class="italic" style="white-space: pre-wrap;">B. Tech. in Computer Science</em></i></h2><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><span style="white-space: pre-wrap;">Secured 8.2 CGPA</span></p><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><b><strong class="font-bold" style="white-space: pre-wrap;">SHREE RAM SR. SEC. SCHOOL, UDAIPUR (RAJ.)</strong></b><span style="white-space: pre-wrap;">\t</span><span style="white-space: pre-wrap;">2018 - 2019</span></p><h2 class="text-xl font-bold mb-2 text-slate-900"><i><em class="italic" style="white-space: pre-wrap;">Higher Secondary Certificate in Science</em></i></h2><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><span style="white-space: pre-wrap;">secured 61.40%</span></p><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><br></p><h1 class="text-2xl font-bold mb-2 text-slate-900"><b><strong class="font-bold" style="white-space: pre-wrap;">WORK EXPERIENCE</strong></b></h1><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><b><strong class="font-bold" style="white-space: pre-wrap;">GyaniTalk OPC PVT LTD</strong></b><span style="white-space: pre-wrap;">\t</span><span style="white-space: pre-wrap;">Nov 2024 - Present</span></p><h2 class="text-xl font-bold mb-2 text-slate-900"><i><em class="italic" style="white-space: pre-wrap;">Senior Flutter Developer</em></i></h2><ul class="list-disc ml-6 mb-2"><li value="1" class="mb-0.5"><span style="white-space: pre-wrap;">Developing and maintaining high-performance Astrology Apps and handling Client Side Projects.</span></li><li value="2" class="mb-0.5"><span style="white-space: pre-wrap;">Enhancing and Optimising user experience and integrating new features for better engagement.</span></li></ul><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><br></p><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><b><strong class="font-bold" style="white-space: pre-wrap;">Cognus Technology (Gradding), WoodenStreet</strong></b><span style="white-space: pre-wrap;">\t</span><span style="white-space: pre-wrap;">Sep 2023 - Oct 2024</span></p><h2 class="text-xl font-bold mb-2 text-slate-900"><i><em class="italic" style="white-space: pre-wrap;">Executive Flutter Developer</em></i></h2><ul class="list-disc ml-6 mb-2"><li value="1" class="mb-0.5"><span style="white-space: pre-wrap;">Developed and launched an educational app for international student consultations.</span></li><li value="2" class="mb-0.5"><span style="white-space: pre-wrap;">Improved app usability, boosting engagement and user satisfaction.</span></li></ul><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><br></p><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><b><strong class="font-bold" style="white-space: pre-wrap;">IXORA INFOTECH PVT. LTD., INDORE</strong></b><span style="white-space: pre-wrap;">\t</span><span style="white-space: pre-wrap;">June 2023 - Sep 2023</span></p><h2 class="text-xl font-bold mb-2 text-slate-900"><i><em class="italic" style="white-space: pre-wrap;">Flutter Developer</em></i></h2><ul class="list-disc ml-6 mb-2"><li value="1" class="mb-0.5"><span style="white-space: pre-wrap;">Led development of App, managing the deployment of six Play Store apps.</span></li><li value="2" class="mb-0.5"><span style="white-space: pre-wrap;">Enhanced user engagement and app accessibility.</span></li></ul><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><br></p><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><b><strong class="font-bold" style="white-space: pre-wrap;">IXORA INFOTECH PVT. LTD., INDORE</strong></b><span style="white-space: pre-wrap;">\t</span><span style="white-space: pre-wrap;">July 2022 - Sep 2022</span></p><h2 class="text-xl font-bold mb-2 text-slate-900"><i><em class="italic" style="white-space: pre-wrap;">InternShip</em></i></h2><ul class="list-disc ml-6 mb-2"><li value="1" class="mb-0.5"><span style="white-space: pre-wrap;">Contributed to Android and web project development and testing.</span></li><li value="2" class="mb-0.5"><span style="white-space: pre-wrap;">Gained hands-on experience in application lifecycle management.</span></li></ul><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><br></p><h1 class="text-2xl font-bold mb-2 text-slate-900"><b><strong class="font-bold" style="white-space: pre-wrap;">SKILLS</strong></b></h1><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><span style="white-space: pre-wrap;">Application Development</span><span style="white-space: pre-wrap;">\t</span><span style="white-space: pre-wrap;">Flutter, Dart, Firebase, Java, Kotlin, Swift Frontend</span><span style="white-space: pre-wrap;">\t</span><span style="white-space: pre-wrap;">Bootstrap, Tailwind, NextJs</span></p><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><br></p><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><span style="white-space: pre-wrap;">Backend</span><span style="white-space: pre-wrap;">\t</span><span style="white-space: pre-wrap;">CodeIgniter3, MySQL, NodeJs, Prisma</span></p><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><br></p><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><span style="white-space: pre-wrap;">Development Tools</span><span style="white-space: pre-wrap;">\t</span><span style="white-space: pre-wrap;">Android Studio, Xcode, Swagger APIs, VS Code Networking</span><span style="white-space: pre-wrap;">\t</span><span style="white-space: pre-wrap;">WebSockets, TCP/IP, Wi-Fi APIs</span></p><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><br><br></p><h1 class="text-2xl font-bold mb-2 text-slate-900"><b><strong class="font-bold" style="white-space: pre-wrap;">PROJECTS</strong></b></h1><ol class="list-decimal ml-6 mb-2"><li value="1" class="mb-0.5"><b><strong class="font-bold" style="white-space: pre-wrap;">GyaniTalk</strong></b><span style="white-space: pre-wrap;">: Optimized the Astrology app by integrating Firebase for a smoother and more streamlined user experience. Added new features to improve real-time presence and keep users online within the app.</span></li><li value="2" class="mb-0.5"><b><strong class="font-bold" style="white-space: pre-wrap;">WoodenStreet</strong></b><span style="white-space: pre-wrap;">: Maintained and optimised an e-commerce app, enhancing user experience and integrating new features to improve performance and engagement.</span></li><li value="3" class="mb-0.5"><b><strong class="font-bold" style="white-space: pre-wrap;">IPO LIVE GMP</strong></b><span style="white-space: pre-wrap;">: Developed an app providing live IPO insights, GMP updates, and notifications to aid informed investments in Mainboard and SME IPOs.</span></li><li value="4" class="mb-0.5"><b><strong class="font-bold" style="white-space: pre-wrap;">Gradding</strong></b><span style="white-space: pre-wrap;">: Developed an educational app for international consultations, increasing client success rates.</span></li><li value="5" class="mb-0.5"><b><strong class="font-bold" style="white-space: pre-wrap;">Global Assignment Help</strong></b><span style="white-space: pre-wrap;">: Redesigned the assignment assistance platform and managed Play Store deployment.</span></li><li value="6" class="mb-0.5"><b><strong class="font-bold" style="white-space: pre-wrap;">MySIP Online</strong></b><span style="white-space: pre-wrap;">: Built a fintech platform to manage SIP and Lump Sum investments in mutual funds, improving investment tracking and user control.</span></li></ol>	2026-05-09 04:52:05.365+00
-9f751df1-09b2-4bb3-9fc6-51ae75307659	sgsgdsvybr	sgsgdsvybr	0	7673648736	harsh.ixora@gmail.com	Rehabilitation counsellor	Delhi	Delhi	2026-06-09	10:00	hjvhggvyulcuyvuy	2026-06-05 15:07:23.179747+00	3bd77851-510e-469a-ab79-87d591d90cad	06db9b38-80e1-4933-b020-17d9c9dff899	\N	\N	\N
-7df0864a-75d9-468a-ae06-db699483b0b5	sgsgdsvybr	sgsgdsvybr	0	7673648736	harsh.ixora@gmail.com	Rehabilitation counsellor	Ujjain	Ujjain	2026-06-06	10:00	testing 	2026-06-05 15:24:14.75575+00	3bd77851-510e-469a-ab79-87d591d90cad	b9d2077d-69b6-44ba-8c5b-34f960c795e3	https://meet.jit.si/HealthHere-7df0864a75d9	\N	\N
+COPY public.guest_appointments (id, first_name, last_name, age, phone, email, category, state, city, appointment_date, appointment_time, message, created_at, created_by, professional_id, calendar_invite_url, prescription_html, prescription_updated_at, meeting_duration_minutes, meeting_end_time, slot_reservation_id, meeting_title, prescription_share_consent) FROM stdin;
+2ad25f25-c680-4e32-bf9d-0bdea013a313	Harsh	Gupta	43	8787878878	harsh.ixora@gmail.com	Mental Health	Rajasthan	Kota	2026-05-01	09:25	sdsddsdsdddsdsdsd	2026-04-30 15:52:33.787814+00	3bd77851-510e-469a-ab79-87d591d90cad	06db9b38-80e1-4933-b020-17d9c9dff899	https://calendar.google.com/calendar/render?action=TEMPLATE&text=Consultation+Meeting&dates=20260501T035500Z%2F20260501T045500Z&add=harsh.ixora%40gmail.com&add=mindfulhealiing%40gmail.com	\N	\N	\N	\N	\N	\N	f
+2cde652d-e3ab-4404-a947-e7da58552670	Harsh	Gfdf 	34	4343434343	dkfkdf@fksefk.aaawea	Bone & Joint Pain	Rajasthan	Udaipur	2026-04-01	08:33	testing 	2026-03-29 12:01:15.808907+00	\N	06db9b38-80e1-4933-b020-17d9c9dff899	https://calendar.google.com/calendar/render?action=TEMPLATE&text=Consultation+Meeting&dates=20260401T030300Z%2F20260401T040300Z&add=dkfkdf%40fksefk.aaawea&add=mindfulhealiing%40gmail.com	\N	\N	\N	\N	\N	\N	f
+bc46bbb0-929b-4f16-b07a-4aab889d22a6	sgsgdsvybr	sgsgdsvybr	23	7673648736	harsh.ixora@gmail.com	Rehabilitation counsellor	Ujjain	Ujjain	2026-06-17	10:00	testing with payment	2026-06-16 12:39:14.186388+00	3bd77851-510e-469a-ab79-87d591d90cad	b9d2077d-69b6-44ba-8c5b-34f960c795e3	https://meet.jit.si/HealthHere-bc46bbb0929b	\N	\N	\N	\N	\N	\N	f
+8c8b430b-06d9-4e22-8122-5ea7514feed6	Mansi	Meena	27	7988425220	mansimeena2326@gmail.com	Mental Health	Chandigarh	Chandigarh	2026-05-08	11:00		2026-05-07 18:59:45.259668+00	8a5ec858-3b61-453a-aa19-008680673ebc	b9d2077d-69b6-44ba-8c5b-34f960c795e3	https://calendar.google.com/calendar/render?action=TEMPLATE&text=Consultation+Meeting&dates=20260508T053000Z%2F20260508T063000Z&add=mansimeena2326%40gmail.com&add=vishalcric.dav%40gmail.com	\N	\N	\N	\N	\N	\N	f
+cd4ce140-0be5-40d3-87f7-0f556e5924bd	Mansi	Meena	27	7988425220	mansimeena2326@gmail.com	Mental Health	Chandigarh	Chandigarh	2026-05-08	11:00		2026-05-07 19:00:16.803107+00	8a5ec858-3b61-453a-aa19-008680673ebc	b9d2077d-69b6-44ba-8c5b-34f960c795e3	https://calendar.google.com/calendar/render?action=TEMPLATE&text=Consultation+Meeting&dates=20260508T053000Z%2F20260508T063000Z&add=mansimeena2326%40gmail.com&add=vishalcric.dav%40gmail.com	\N	\N	\N	\N	\N	\N	f
+6841214b-366d-4c05-b320-ea5a23af706c	sgsgdsvybr	sgsgdsvybr	0	7673648736	harsh.ixora@gmail.com	Rehabilitation counsellor	Delhi	Delhi	2026-06-25	14:00	\N	2026-06-24 10:01:12.071015+00	3bd77851-510e-469a-ab79-87d591d90cad	06db9b38-80e1-4933-b020-17d9c9dff899	https://meet.jit.si/HealthHere-6841214b366d	\N	\N	60	15:00	4a741a11-96e6-4686-ab7d-fffba6fb0461	\N	f
+95791710-98a1-4458-b211-c636d992833e	Charchita 	Gupta	28	9425962160	charchita1597@gmail.com	Women's Health	Madhya Pradesh	Indore	2026-05-23	15:30		2026-05-15 05:21:42.490288+00	\N	\N	\N	\N	\N	\N	\N	\N	\N	f
+6fb3a098-a9d3-42f6-984c-6b9ffadc2997	Charchita 	Gupta	28	9425962160	charchita1597@gmail.com	Women's Health	Madhya Pradesh	Indore	2026-05-23	15:30		2026-05-15 05:21:43.691149+00	\N	\N	\N	\N	\N	\N	\N	\N	\N	f
+eac11ef4-88e4-422f-a52b-7ecd0e4d9f9b	sdsdsdsdsddsd	sdsddsd	34	3434343434	xagela3703@gixpos.com	Rehabilitation counsellor	Ujjain	Ujjain	2026-05-22	14:00	teefsfsdfd fbvdfvefe rfrrredg fdgdfg	2026-05-16 11:37:44.248022+00	cef0b74f-ea58-429f-b67a-7e3758d333e9	b9d2077d-69b6-44ba-8c5b-34f960c795e3	\N	\N	\N	\N	\N	\N	\N	f
+1dec4f1a-1269-4f0f-a3f3-a7a8b94d738e	sgsgdsvybr	sgsgdsvybr	0	7673648736	harsh.ixora@gmail.com	Rehabilitation counsellor	Ujjain	Ujjain	2026-06-27	13:00	\N	2026-06-24 10:37:48.623544+00	3bd77851-510e-469a-ab79-87d591d90cad	b9d2077d-69b6-44ba-8c5b-34f960c795e3	https://meet.jit.si/HealthHere-1dec4f1a1269	\N	\N	60	14:00	e02205f8-5483-4df3-b04f-dcb25cef3ccb	\N	f
+ef5bb75f-d628-4b2c-8c57-177f7f143296	sdsdsdsdsddsd	sdsddsd	23	2324342325	xagela3703@gixpos.com	Rehabilitation counsellor	Ujjain	Ujjain	2026-05-29	14:00	ererer wer et ert er	2026-05-16 11:42:35.051972+00	cef0b74f-ea58-429f-b67a-7e3758d333e9	b9d2077d-69b6-44ba-8c5b-34f960c795e3	https://meet.jit.si/HealthHere-ef5bb75fd628	\N	\N	\N	\N	\N	\N	f
+d7d2dd84-c97c-47a3-a648-21daa9eaff75	sgsgdsvybr	sgsgdsvybr	0	7673648736	harsh.ixora@gmail.com	Rehabilitation counsellor	Ujjain	Ujjain	2026-06-25	11:00	\N	2026-06-24 11:46:11.918819+00	3bd77851-510e-469a-ab79-87d591d90cad	b9d2077d-69b6-44ba-8c5b-34f960c795e3	https://meet.jit.si/HealthHere-d7d2dd84c97c	\N	\N	60	12:00	d63fec37-77a3-43eb-b0b9-e6217bc0b5d2	\N	f
+19ed1951-c426-4ebd-bbf0-3d459cb03089	Harsh	Gupta	34	4344343444	harsh.ixora@gmail.com	Psychiatric Care	Rajasthan	Udaipur	2026-06-26	13:00	sdsdsd	2026-03-22 09:59:12.359493+00	3bd77851-510e-469a-ab79-87d591d90cad	9510a2a3-8186-46b0-ac25-d3760612aabc	https://meet.jit.si/HealthHere-19ed1951c426	<p class="mb-1 text-[14px] leading-relaxed text-slate-800" style="text-align: center;"><b><strong class="font-bold" style="white-space: pre-wrap;">Harsh Gupta</strong></b></p><p class="mb-1 text-[14px] leading-relaxed text-slate-800" style="text-align: center;"><span style="white-space: pre-wrap;">33/515, Kotri, Kota, 324007 (Raj.)</span></p><p class="mb-1 text-[14px] leading-relaxed text-slate-800" style="text-align: center;"><span style="white-space: pre-wrap;"> +91 8764485661  </span><a href="mailto:harsh1248gupta@gmail.com" class="text-indigo-600 underline underline-offset-2"><span style="white-space: pre-wrap;">harsh1248gupta@gmail.com  harsh29.vercel.app</span></a></p><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><br></p><h1 class="text-2xl font-bold mb-2 text-slate-900"><b><strong class="font-bold" style="white-space: pre-wrap;">SUMMARY</strong></b></h1><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><span style="white-space: pre-wrap;">Experienced Flutter Developer with 3 years of developing and deploying high- performance mobile applications for Android and iOS using Flutter, Dart, Java, Kotlin, and Swift. Skilled in MVVM, MVC, and multithreading for responsive and scalable apps.</span></p><p class="mb-1 text-[14px] leading-relaxed text-slate-800" style="text-align: justify;"><span style="white-space: pre-wrap;">Proficient in Flutter, Firebase, Android SDK, iOS SDK, and back-end technologies. Strong background in fintech, educational, and e-commerce applications, with a focus on clean, maintainable, and user-friendly solutions</span></p><h1 class="text-2xl font-bold mb-2 text-slate-900"><b><strong class="font-bold" style="white-space: pre-wrap;">EDUCATION</strong></b></h1><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><b><strong class="font-bold" style="white-space: pre-wrap;">CAREER POINT UNIVERSITY</strong></b><span style="white-space: pre-wrap;">\t</span><span style="white-space: pre-wrap;">2019 - 2023</span></p><h2 class="text-xl font-bold mb-2 text-slate-900"><i><em class="italic" style="white-space: pre-wrap;">B. Tech. in Computer Science</em></i></h2><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><span style="white-space: pre-wrap;">Secured 8.2 CGPA</span></p><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><b><strong class="font-bold" style="white-space: pre-wrap;">SHREE RAM SR. SEC. SCHOOL, UDAIPUR (RAJ.)</strong></b><span style="white-space: pre-wrap;">\t</span><span style="white-space: pre-wrap;">2018 - 2019</span></p><h2 class="text-xl font-bold mb-2 text-slate-900"><i><em class="italic" style="white-space: pre-wrap;">Higher Secondary Certificate in Science</em></i></h2><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><span style="white-space: pre-wrap;">secured 61.40%</span></p><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><br></p><h1 class="text-2xl font-bold mb-2 text-slate-900"><b><strong class="font-bold" style="white-space: pre-wrap;">WORK EXPERIENCE</strong></b></h1><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><b><strong class="font-bold" style="white-space: pre-wrap;">GyaniTalk OPC PVT LTD</strong></b><span style="white-space: pre-wrap;">\t</span><span style="white-space: pre-wrap;">Nov 2024 - Present</span></p><h2 class="text-xl font-bold mb-2 text-slate-900"><i><em class="italic" style="white-space: pre-wrap;">Senior Flutter Developer</em></i></h2><ul class="list-disc ml-6 mb-2"><li value="1" class="mb-0.5"><span style="white-space: pre-wrap;">Developing and maintaining high-performance Astrology Apps and handling Client Side Projects.</span></li><li value="2" class="mb-0.5"><span style="white-space: pre-wrap;">Enhancing and Optimising user experience and integrating new features for better engagement.</span></li></ul><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><br></p><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><b><strong class="font-bold" style="white-space: pre-wrap;">Cognus Technology (Gradding), WoodenStreet</strong></b><span style="white-space: pre-wrap;">\t</span><span style="white-space: pre-wrap;">Sep 2023 - Oct 2024</span></p><h2 class="text-xl font-bold mb-2 text-slate-900"><i><em class="italic" style="white-space: pre-wrap;">Executive Flutter Developer</em></i></h2><ul class="list-disc ml-6 mb-2"><li value="1" class="mb-0.5"><span style="white-space: pre-wrap;">Developed and launched an educational app for international student consultations.</span></li><li value="2" class="mb-0.5"><span style="white-space: pre-wrap;">Improved app usability, boosting engagement and user satisfaction.</span></li></ul><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><br></p><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><b><strong class="font-bold" style="white-space: pre-wrap;">IXORA INFOTECH PVT. LTD., INDORE</strong></b><span style="white-space: pre-wrap;">\t</span><span style="white-space: pre-wrap;">June 2023 - Sep 2023</span></p><h2 class="text-xl font-bold mb-2 text-slate-900"><i><em class="italic" style="white-space: pre-wrap;">Flutter Developer</em></i></h2><ul class="list-disc ml-6 mb-2"><li value="1" class="mb-0.5"><span style="white-space: pre-wrap;">Led development of App, managing the deployment of six Play Store apps.</span></li><li value="2" class="mb-0.5"><span style="white-space: pre-wrap;">Enhanced user engagement and app accessibility.</span></li></ul><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><br></p><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><b><strong class="font-bold" style="white-space: pre-wrap;">IXORA INFOTECH PVT. LTD., INDORE</strong></b><span style="white-space: pre-wrap;">\t</span><span style="white-space: pre-wrap;">July 2022 - Sep 2022</span></p><h2 class="text-xl font-bold mb-2 text-slate-900"><i><em class="italic" style="white-space: pre-wrap;">InternShip</em></i></h2><ul class="list-disc ml-6 mb-2"><li value="1" class="mb-0.5"><span style="white-space: pre-wrap;">Contributed to Android and web project development and testing.</span></li><li value="2" class="mb-0.5"><span style="white-space: pre-wrap;">Gained hands-on experience in application lifecycle management.</span></li></ul><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><br></p><h1 class="text-2xl font-bold mb-2 text-slate-900"><b><strong class="font-bold" style="white-space: pre-wrap;">SKILLS</strong></b></h1><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><span style="white-space: pre-wrap;">Application Development</span><span style="white-space: pre-wrap;">\t</span><span style="white-space: pre-wrap;">Flutter, Dart, Firebase, Java, Kotlin, Swift Frontend</span><span style="white-space: pre-wrap;">\t</span><span style="white-space: pre-wrap;">Bootstrap, Tailwind, NextJs</span></p><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><br></p><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><span style="white-space: pre-wrap;">Backend</span><span style="white-space: pre-wrap;">\t</span><span style="white-space: pre-wrap;">CodeIgniter3, MySQL, NodeJs, Prisma</span></p><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><br></p><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><span style="white-space: pre-wrap;">Development Tools</span><span style="white-space: pre-wrap;">\t</span><span style="white-space: pre-wrap;">Android Studio, Xcode, Swagger APIs, VS Code Networking</span><span style="white-space: pre-wrap;">\t</span><span style="white-space: pre-wrap;">WebSockets, TCP/IP, Wi-Fi APIs</span></p><p class="mb-1 text-[14px] leading-relaxed text-slate-800"><br><br></p><h1 class="text-2xl font-bold mb-2 text-slate-900"><b><strong class="font-bold" style="white-space: pre-wrap;">PROJECTS</strong></b></h1><ol class="list-decimal ml-6 mb-2"><li value="1" class="mb-0.5"><b><strong class="font-bold" style="white-space: pre-wrap;">GyaniTalk</strong></b><span style="white-space: pre-wrap;">: Optimized the Astrology app by integrating Firebase for a smoother and more streamlined user experience. Added new features to improve real-time presence and keep users online within the app.</span></li><li value="2" class="mb-0.5"><b><strong class="font-bold" style="white-space: pre-wrap;">WoodenStreet</strong></b><span style="white-space: pre-wrap;">: Maintained and optimised an e-commerce app, enhancing user experience and integrating new features to improve performance and engagement.</span></li><li value="3" class="mb-0.5"><b><strong class="font-bold" style="white-space: pre-wrap;">IPO LIVE GMP</strong></b><span style="white-space: pre-wrap;">: Developed an app providing live IPO insights, GMP updates, and notifications to aid informed investments in Mainboard and SME IPOs.</span></li><li value="4" class="mb-0.5"><b><strong class="font-bold" style="white-space: pre-wrap;">Gradding</strong></b><span style="white-space: pre-wrap;">: Developed an educational app for international consultations, increasing client success rates.</span></li><li value="5" class="mb-0.5"><b><strong class="font-bold" style="white-space: pre-wrap;">Global Assignment Help</strong></b><span style="white-space: pre-wrap;">: Redesigned the assignment assistance platform and managed Play Store deployment.</span></li><li value="6" class="mb-0.5"><b><strong class="font-bold" style="white-space: pre-wrap;">MySIP Online</strong></b><span style="white-space: pre-wrap;">: Built a fintech platform to manage SIP and Lump Sum investments in mutual funds, improving investment tracking and user control.</span></li></ol>	2026-05-09 04:52:05.365+00	40	\N	\N	\N	f
+369fdc87-35d5-4753-9cc4-7745ba148b3c	sgsgdsvybr	sgsgdsvybr	0	7673648736	harsh.ixora@gmail.com	Rehabilitation counsellor	Ujjain	Ujjain	2026-06-26	13:00	\N	2026-06-24 13:02:39.908319+00	3bd77851-510e-469a-ab79-87d591d90cad	b9d2077d-69b6-44ba-8c5b-34f960c795e3	https://meet.jit.si/HealthHere-369fdc8735d5	\N	\N	60	14:00	3f2ab259-79d5-446b-bd18-ffde787dd5da	\N	f
+8e929f26-402f-4fd2-845f-da7c2fd32bda	Harsh	Gupta	34	2354234523	harsh.ixora@gmail.com	Mental Health	Madhya Pradesh	Indore	2026-06-26	18:00	this is the without login testing 	2026-05-16 12:04:35.702595+00	\N	9510a2a3-8186-46b0-ac25-d3760612aabc	https://meet.jit.si/HealthHere-8e929f26402f	\N	\N	40	\N	\N	\N	f
+9f751df1-09b2-4bb3-9fc6-51ae75307659	sgsgdsvybr	sgsgdsvybr	0	7673648736	harsh.ixora@gmail.com	Rehabilitation counsellor	Delhi	Delhi	2026-06-09	10:00	hjvhggvyulcuyvuy	2026-06-05 15:07:23.179747+00	3bd77851-510e-469a-ab79-87d591d90cad	06db9b38-80e1-4933-b020-17d9c9dff899	\N	\N	\N	\N	\N	\N	\N	f
+7df0864a-75d9-468a-ae06-db699483b0b5	sgsgdsvybr	sgsgdsvybr	0	7673648736	harsh.ixora@gmail.com	Rehabilitation counsellor	Ujjain	Ujjain	2026-06-06	10:00	testing 	2026-06-05 15:24:14.75575+00	3bd77851-510e-469a-ab79-87d591d90cad	b9d2077d-69b6-44ba-8c5b-34f960c795e3	https://meet.jit.si/HealthHere-7df0864a75d9	\N	\N	\N	\N	\N	\N	f
+deefd759-2348-4736-8c63-fa64762e5c37	Vishal	Gupta	26	9981322736	vishalcric.dav@gmail.com	Rehabilitation counsellor	Ujjain	Ujjain	2026-06-25	12:00	\N	2026-06-24 17:18:58.880479+00	b9d2077d-69b6-44ba-8c5b-34f960c795e3	b9d2077d-69b6-44ba-8c5b-34f960c795e3	https://meet.jit.si/HealthHere-deefd7592348	\N	\N	60	13:00	55f324d5-e5fa-492c-af4b-e85d25827a3f	\N	f
+43e38d9c-0dea-4c8b-93e5-8b5090cc1a3e	sgsgdsvybr	sgsgdsvybr	0	7673648736	harsh.ixora@gmail.com	Rehabilitation counsellor	Ujjain	Ujjain	2026-06-27	11:00	tested	2026-06-25 14:40:51.391566+00	3bd77851-510e-469a-ab79-87d591d90cad	b9d2077d-69b6-44ba-8c5b-34f960c795e3	\N	\N	\N	60	12:00	8e89aa8d-7843-4cb1-b7c0-850663edcb22	\N	f
+e1b6ccf7-3412-4427-a94d-58250aee8b22	sgsgdsvybr	sgsgdsvybr	0	7673648736	harsh.ixora@gmail.com	Rehabilitation counsellor	Ujjain	Ujjain	2026-06-26	11:00	\N	2026-06-25 14:48:22.247384+00	3bd77851-510e-469a-ab79-87d591d90cad	9510a2a3-8186-46b0-ac25-d3760612aabc	https://meet.jit.si/HealthHere-e1b6ccf73412	\N	\N	60	12:00	831a9447-bacf-4e83-be37-20dd5ac871fd	Rehabilitation counsellor consultation with Vishal Gupta	t
+be8b6cf6-0a23-43fe-a67c-cc52167d9c7f	sgsgdsvybr	sgsgdsvybr	56	7673648736	harsh.ixora@gmail.com	General practice	Telangana	Hyderabad	2026-06-26	12:00	\N	2026-06-25 15:45:56.09002+00	3bd77851-510e-469a-ab79-87d591d90cad	9510a2a3-8186-46b0-ac25-d3760612aabc	\N	\N	\N	60	13:00	342e1b8e-82b1-45f2-b4e3-bdbd087f0bae	\N	t
+ebc782c6-cef4-4975-b9cd-c63337fba70a	sgsgdsvybr	sgsgdsvybr	0	7673648736	harsh.ixora@gmail.com	Rehabilitation counsellor	Ujjain	Ujjain	2026-06-26	15:00	\N	2026-06-25 14:42:47.750842+00	3bd77851-510e-469a-ab79-87d591d90cad	9510a2a3-8186-46b0-ac25-d3760612aabc	\N	\N	\N	60	16:00	6e7a30a1-e789-4cfd-8a2e-377ac27afa0a	\N	f
+a6b6905b-d8c7-46d9-96bf-07ee63d30b8f	sgsgdsvybr	sgsgdsvybr	0	7673648736	harsh.ixora@gmail.com	General practice	Online	Online	2026-06-26	15:00	\N	2026-06-25 15:11:24.772072+00	3bd77851-510e-469a-ab79-87d591d90cad	9510a2a3-8186-46b0-ac25-d3760612aabc	https://meet.jit.si/HealthHere-a6b6905bd8c7	\N	\N	60	16:00	44d18145-c849-4cdc-ae30-e5f3cb09fec5	General practice consultation with Harsh	t
+d273e8ef-4b56-404c-82b5-be26d7341117	sgsgdsvybr	sgsgdsvybr	0	7673648736	harsh.ixora@gmail.com	General practice	Online	Online	2026-07-03	12:00	\N	2026-06-26 05:09:31.124016+00	3bd77851-510e-469a-ab79-87d591d90cad	9510a2a3-8186-46b0-ac25-d3760612aabc	https://meet.jit.si/HealthHere-d273e8ef4b56	\N	\N	60	13:00	896b6098-bf02-462e-93f8-01d42151c1a1	General practice consultation with Harsh	t
+9e1bdfdc-3c65-4273-a3d1-098c8dfde917	sgsgdsvybr	sgsgdsvybr	0	7673648736	harsh.ixora@gmail.com	General practice	Online	Online	2026-07-03	11:00	\N	2026-07-02 09:14:05.644475+00	3bd77851-510e-469a-ab79-87d591d90cad	9510a2a3-8186-46b0-ac25-d3760612aabc	https://meet.jit.si/HealthHere-9e1bdfdc3c65	\N	\N	60	12:00	75aa0a26-3d04-469f-a473-3bf0465e3522	General practice consultation with Harsh	t
+73b32cf7-cc93-49fc-a9e4-dcdc4f8e80d4	Ronak	Gupta	0	7605993665	secondronak@gmail.com	Rehabilitation counsellor	Ujjain	Ujjain	2026-07-03	11:00	Helloooo bhai log	2026-07-03 02:56:57.188598+00	180a8a45-6ab0-4caf-b724-7e5e85056ec4	b9d2077d-69b6-44ba-8c5b-34f960c795e3	https://meet.jit.si/HealthHere-73b32cf7cc93	\N	\N	60	12:00	13090a3c-bccc-4e38-84dc-779b9716f1ff	Rehabilitation counsellor consultation with Vishal Gupta	f
 \.
 
 
@@ -5345,6 +6767,7 @@ COPY public.newsletter_rate_limits (bucket_key, attempt_count, window_start) FRO
 email:harsh.ixora@gmail.comaa	1	2026-05-20 15:22:49.690245+00
 login_hour:49.43.1.193|51ed1ffe5f53a76a4bd5ed51c69c841ef86a31813fe6bbf5a4b936f2bd6077ec	1	2026-05-21 18:46:35.580921+00
 email:harsh.ixora@gmail.comhh	1	2026-05-20 15:23:17.438565+00
+register_otp_email_hour:asafasd@fdsfs.sdfdff	1	2026-06-16 10:44:45.724562+00
 email:harsh.ixora@gmail.comas	1	2026-05-20 15:23:27.455565+00
 register_minute:38.183.11.105|7585b130b9654fa906da83c1ed0320f26a4e0bbe43fc2df90548a46c430dcd48	1	2026-06-11 08:33:14.471955+00
 ip:::1	5	2026-05-20 15:22:49.291555+00
@@ -5352,7 +6775,6 @@ email:harsh.ixora@gmail.comaai	1	2026-05-20 15:23:36.494965+00
 device:aee5b8e3944cece720fa12827797a00059cf3b8d3c322c3ad7df13bb4e7bbeab	4	2026-05-20 15:22:49.944979+00
 login_minute:::1|5e31fe8390d633bb263d8dba65bb76f0497d12d5c83ffe064b76dcc8aba88df4	1	2026-05-20 17:19:03.427519+00
 login_hour:::1|5e31fe8390d633bb263d8dba65bb76f0497d12d5c83ffe064b76dcc8aba88df4	1	2026-05-20 17:19:03.988844+00
-login_email_hour:harsh1248gupta@gmail.com	1	2026-05-20 17:19:04.220139+00
 register_hour:38.183.11.105|7585b130b9654fa906da83c1ed0320f26a4e0bbe43fc2df90548a46c430dcd48	2	2026-06-11 08:22:14.176718+00
 register_email_day:mansimeena2326@gmail.com	3	2026-06-11 08:19:36.081937+00
 login_minute:223.178.208.5|b950cfbf0cf9306ec26fce3f2065aa564f106d41e469afe4b346b958ae0c1608	2	2026-06-11 14:01:52.708474+00
@@ -5362,30 +6784,154 @@ login_hour:122.168.86.237|f681d24fdf22c259b1a394d89064931e119371c4402130a7be60ba
 guest_booking_hour:::1|e026af0a283806f54880b614bfb2b91452a69b23ee2338cc40239239d2059ccf	2	2026-06-05 15:07:22.488817+00
 login_hour:223.178.208.5|b950cfbf0cf9306ec26fce3f2065aa564f106d41e469afe4b346b958ae0c1608	2	2026-06-11 14:01:53.540419+00
 login_email_hour:mansimeena2326@gmail.com	2	2026-06-11 14:01:53.773284+00
-login_minute:::1|d258c9c053af8617d048b50b664ee81b59b3c690dfb56fceada2cb9a96794374	1	2026-06-11 15:03:06.75448+00
-guest_booking_email_hour:harsh.ixora@gmail.com	2	2026-06-05 15:07:22.705257+00
-login_hour:::1|d258c9c053af8617d048b50b664ee81b59b3c690dfb56fceada2cb9a96794374	1	2026-06-11 15:03:07.225065+00
+login_hour:::1|4a21d3e32aa7a688529c73bdada8d7cac966aa81faf950eb914836b5aa4694ad	1	2026-06-16 12:54:06.930056+00
 login_email_hour:harsah.ixora@gmail.com	1	2026-05-21 15:53:54.755988+00
 login_minute:122.168.84.145|e9b78cc8b72fdf3d452c30baf533569418de2c0de0b18af9b98b5a16ae128776	3	2026-05-21 15:53:08.444526+00
 login_hour:122.168.84.145|e9b78cc8b72fdf3d452c30baf533569418de2c0de0b18af9b98b5a16ae128776	3	2026-05-21 15:53:09.448077+00
-login_email_hour:admin@healthcare.com	1	2026-06-11 15:03:07.535714+00
 register_minute:171.61.162.239|639308ab6186cee351692a97244c4c672448e659b669f0a9f20c1d84037a4283	1	2026-05-21 17:36:53.833828+00
 register_hour:171.61.162.239|639308ab6186cee351692a97244c4c672448e659b669f0a9f20c1d84037a4283	1	2026-05-21 17:36:54.808261+00
 register_email_day:siddhant.sid1005@gmail.com	1	2026-05-21 17:36:55.111034+00
+login_hour:::1|d258c9c053af8617d048b50b664ee81b59b3c690dfb56fceada2cb9a96794374	3	2026-06-26 05:08:10.922796+00
+login_email_hour:admin@healthcare.com	1	2026-09-15 16:58:54.207209+00
+register_otp_email_hour:fsfdfsdfsf@dsfd.sdf	1	2026-06-16 10:39:49.093431+00
 login_minute:::1|e026af0a283806f54880b614bfb2b91452a69b23ee2338cc40239239d2059ccf	1	2026-06-08 10:06:48.451037+00
 login_hour:::1|e026af0a283806f54880b614bfb2b91452a69b23ee2338cc40239239d2059ccf	2	2026-06-08 10:01:50.281032+00
-login_email_hour:harsh.ixora@gmail.com	2	2026-06-08 10:01:50.527345+00
+register_otp_minute:::1|13890c8c24edf56136caed3229b58b81e35223da06cea5541c4685cb885bb60f	1	2026-06-16 11:54:56.593399+00
 login_minute:::1|9db94d0db0b1694f624dee4e5532b925f6b08229c9b83f3ad9391c59d847a794	1	2026-06-08 10:10:44.965444+00
 login_minute:38.183.11.109|824db57f78d2f325dc64e95c79eb2f8f88e760c2b0ef4d3dc1c76ce201d55f64	2	2026-05-21 18:36:43.89577+00
 login_hour:38.183.11.109|824db57f78d2f325dc64e95c79eb2f8f88e760c2b0ef4d3dc1c76ce201d55f64	6	2026-05-21 18:35:17.636045+00
+register_otp_email_hour:harsh.ixora@gmail.comdsrwwer	1	2026-06-16 10:52:55.883733+00
 login_minute:49.43.1.193|51ed1ffe5f53a76a4bd5ed51c69c841ef86a31813fe6bbf5a4b936f2bd6077ec	1	2026-05-21 18:46:35.018866+00
 login_hour:::1|9db94d0db0b1694f624dee4e5532b925f6b08229c9b83f3ad9391c59d847a794	1	2026-06-08 10:10:45.387552+00
+register_email_day:fsfdfsdfsf@dsfd.sdf	1	2026-06-16 10:40:23.597486+00
 login_minute:117.99.94.144|957592e6f29eb975c6d9074dc2098c1350e7cdbf3570c2e560e34634e6d24a45	1	2026-06-10 16:03:18.322372+00
 login_hour:117.99.94.144|957592e6f29eb975c6d9074dc2098c1350e7cdbf3570c2e560e34634e6d24a45	1	2026-06-10 16:03:19.270133+00
+register_otp_hour:::1|13890c8c24edf56136caed3229b58b81e35223da06cea5541c4685cb885bb60f	1	2026-06-16 11:54:57.000093+00
 login_minute:49.43.7.87|6f248d1e6b72893dddf9b0c2b2be1477f2f8c5d08a2ebf6cec57d475a5fe4ae6	1	2026-06-11 08:17:33.26866+00
 login_hour:49.43.7.87|6f248d1e6b72893dddf9b0c2b2be1477f2f8c5d08a2ebf6cec57d475a5fe4ae6	1	2026-06-11 08:17:34.041273+00
 register_minute:38.183.11.105|c3d2bc5d33d0f95797e336c5560c2e73c7d7be3f0bbad4d4a6006ecfff104065	1	2026-06-11 08:19:35.054546+00
 register_hour:38.183.11.105|c3d2bc5d33d0f95797e336c5560c2e73c7d7be3f0bbad4d4a6006ecfff104065	1	2026-06-11 08:19:35.799675+00
+register_otp_email_hour:asdadasd@sdffg.sfgdfg	1	2026-06-16 11:54:57.299906+00
+register_minute:::1|13890c8c24edf56136caed3229b58b81e35223da06cea5541c4685cb885bb60f	1	2026-06-16 11:55:28.848447+00
+register_hour:::1|13890c8c24edf56136caed3229b58b81e35223da06cea5541c4685cb885bb60f	1	2026-06-16 11:55:29.148188+00
+register_email_day:asdadasd@sdffg.sfgdfg	1	2026-06-16 11:55:29.410785+00
+login_minute:::1|13890c8c24edf56136caed3229b58b81e35223da06cea5541c4685cb885bb60f	1	2026-06-16 11:57:16.988169+00
+login_minute:::1|edc5e3b51f31398ca960e88202c1869823c5b9e24b855cc7d1a731c3d54ca743	1	2026-06-20 16:09:21.799599+00
+guest_booking_minute:::1|13890c8c24edf56136caed3229b58b81e35223da06cea5541c4685cb885bb60f	2	2026-06-16 12:37:56.68763+00
+guest_booking_hour:::1|13890c8c24edf56136caed3229b58b81e35223da06cea5541c4685cb885bb60f	2	2026-06-16 12:37:57.074245+00
+login_hour:::1|13890c8c24edf56136caed3229b58b81e35223da06cea5541c4685cb885bb60f	4	2026-06-16 11:46:27.162626+00
+login_minute:::1|c8f5a2821c88a81803b3b7fc99c4f982406e4318a35011d04975d4112e8163cb	2	2026-06-20 16:02:51.712676+00
+login_minute:::1|4a21d3e32aa7a688529c73bdada8d7cac966aa81faf950eb914836b5aa4694ad	1	2026-06-16 12:54:06.470957+00
+login_email_hour:harsh1248gupta@gmail.com	1	2026-07-02 09:15:08.353677+00
+login_minute:::1|d258c9c053af8617d048b50b664ee81b59b3c690dfb56fceada2cb9a96794374	1	2026-06-26 05:23:10.896661+00
+login_hour:::1|c8f5a2821c88a81803b3b7fc99c4f982406e4318a35011d04975d4112e8163cb	2	2026-06-20 16:02:51.988987+00
+login_minute:122.168.81.43|52a30ca2e0f4fd70724d1d90fbbfd0be49eeec09e617a54508a453845e7bf039	1	2026-06-21 03:27:01.427536+00
+login_hour:::1|edc5e3b51f31398ca960e88202c1869823c5b9e24b855cc7d1a731c3d54ca743	1	2026-06-20 16:09:22.099868+00
+login_minute:223.184.134.115|4b064da56d595cbeabcaa80fdbf349375a08c256237a165b2c119261bac6977a	1	2026-06-21 14:12:06.962368+00
+login_hour:122.168.81.43|52a30ca2e0f4fd70724d1d90fbbfd0be49eeec09e617a54508a453845e7bf039	1	2026-06-21 03:27:02.162677+00
+guest_booking_email_hour:harsh.ixora@gmail.com	1	2026-07-02 09:13:36.271355+00
+login_hour:223.184.134.115|4b064da56d595cbeabcaa80fdbf349375a08c256237a165b2c119261bac6977a	1	2026-06-21 14:12:07.704221+00
+guest_booking_minute:223.184.134.115|4b064da56d595cbeabcaa80fdbf349375a08c256237a165b2c119261bac6977a	1	2026-06-21 14:14:43.229026+00
+login_email_hour:harsh.ixora@gmail.com	1	2026-09-01 16:30:09.470465+00
+guest_booking_hour:223.184.134.115|4b064da56d595cbeabcaa80fdbf349375a08c256237a165b2c119261bac6977a	1	2026-06-21 14:14:43.492985+00
+login_minute:::1|ba92507369a88ff125cd9835f1ae485845661c38f1fa5929fe97ca481b7f69ea	1	2026-06-22 12:34:02.960089+00
+login_hour:::1|ba92507369a88ff125cd9835f1ae485845661c38f1fa5929fe97ca481b7f69ea	1	2026-06-22 12:34:03.275754+00
+login_minute:122.168.86.89|0ac75d0766b59acffdc729a155508f38283f50dd25f3ce27703cd2bf7d8a2c3e	1	2026-06-22 12:43:42.719191+00
+login_hour:122.168.86.89|0ac75d0766b59acffdc729a155508f38283f50dd25f3ce27703cd2bf7d8a2c3e	1	2026-06-22 12:43:43.511754+00
+login_minute:::1|a30b8429fd20adf372b6ff170dbd74e7edb18bb355b10504cfa01cb8da8d909f	1	2026-06-22 13:03:29.971968+00
+login_hour:::1|a30b8429fd20adf372b6ff170dbd74e7edb18bb355b10504cfa01cb8da8d909f	1	2026-06-22 13:03:30.389069+00
+login_minute:::1|6ee027e5f88341c593ee15988790db4ee68e7a80fab9c355c956a49d357edaaa	1	2026-06-22 13:13:06.294871+00
+login_hour:::1|6ee027e5f88341c593ee15988790db4ee68e7a80fab9c355c956a49d357edaaa	1	2026-06-22 13:13:06.882453+00
+login_minute:223.184.130.76|8648bec59c9f3ba464686d13a208ab0660546d5fbf340df2f54d0dad872107d1	1	2026-06-22 13:36:30.80395+00
+login_hour:223.184.130.76|8648bec59c9f3ba464686d13a208ab0660546d5fbf340df2f54d0dad872107d1	1	2026-06-22 13:36:31.902288+00
+login_minute:::1|b2e009ea71802a178ceccc79dc9bb902e7116cbad81d35c3774bd47c10790cce	1	2026-06-24 09:47:22.769973+00
+login_hour:::1|b2e009ea71802a178ceccc79dc9bb902e7116cbad81d35c3774bd47c10790cce	1	2026-06-24 09:47:23.070027+00
+guest_booking_hour:::1|57a3e9cb7be4a4b9fbfed180769bed0c5909fd4d5d112f1298192363e8ea44a1	4	2026-06-25 14:40:20.334931+00
+login_minute:122.168.80.77|01f6d066e955ec7733b26c56bd00fbc30284ea4340b5d393081aa987e6d14e8e	1	2026-06-25 15:43:59.21508+00
+login_hour:122.168.80.77|01f6d066e955ec7733b26c56bd00fbc30284ea4340b5d393081aa987e6d14e8e	1	2026-06-25 15:43:59.636752+00
+guest_booking_minute:122.168.80.77|01f6d066e955ec7733b26c56bd00fbc30284ea4340b5d393081aa987e6d14e8e	1	2026-06-25 15:45:28.381658+00
+guest_booking_hour:122.168.80.77|01f6d066e955ec7733b26c56bd00fbc30284ea4340b5d393081aa987e6d14e8e	1	2026-06-25 15:45:28.666156+00
+guest_booking_minute:::1|d258c9c053af8617d048b50b664ee81b59b3c690dfb56fceada2cb9a96794374	1	2026-06-26 05:08:57.924802+00
+guest_booking_hour:::1|d258c9c053af8617d048b50b664ee81b59b3c690dfb56fceada2cb9a96794374	1	2026-06-26 05:08:58.272285+00
+login_minute:122.168.85.160|4b064da56d595cbeabcaa80fdbf349375a08c256237a165b2c119261bac6977a	1	2026-07-01 06:29:50.679892+00
+login_minute:::1|e04991207777b5f0235851d0f2ac3ea868fd2ecfcb53eac0c142427ac5bcbfda	1	2026-06-24 11:45:08.336288+00
+login_hour:::1|e04991207777b5f0235851d0f2ac3ea868fd2ecfcb53eac0c142427ac5bcbfda	1	2026-06-24 11:45:08.80307+00
+guest_booking_minute:::1|e04991207777b5f0235851d0f2ac3ea868fd2ecfcb53eac0c142427ac5bcbfda	1	2026-06-24 11:45:41.329276+00
+guest_booking_hour:::1|e04991207777b5f0235851d0f2ac3ea868fd2ecfcb53eac0c142427ac5bcbfda	1	2026-06-24 11:45:41.514225+00
+login_minute:125.20.69.26|52a30ca2e0f4fd70724d1d90fbbfd0be49eeec09e617a54508a453845e7bf039	1	2026-06-24 13:01:54.915665+00
+login_hour:125.20.69.26|52a30ca2e0f4fd70724d1d90fbbfd0be49eeec09e617a54508a453845e7bf039	1	2026-06-24 13:01:55.25377+00
+guest_booking_minute:125.20.69.26|52a30ca2e0f4fd70724d1d90fbbfd0be49eeec09e617a54508a453845e7bf039	1	2026-06-24 13:02:12.815496+00
+guest_booking_hour:125.20.69.26|52a30ca2e0f4fd70724d1d90fbbfd0be49eeec09e617a54508a453845e7bf039	1	2026-06-24 13:02:13.014221+00
+guest_booking_minute:49.43.7.20|6f248d1e6b72893dddf9b0c2b2be1477f2f8c5d08a2ebf6cec57d475a5fe4ae6	1	2026-06-24 17:18:11.137914+00
+guest_booking_hour:49.43.7.20|6f248d1e6b72893dddf9b0c2b2be1477f2f8c5d08a2ebf6cec57d475a5fe4ae6	1	2026-06-24 17:18:11.388726+00
+guest_booking_email_hour:vishalcric.dav@gmail.com	1	2026-06-24 17:18:11.62241+00
+login_minute:49.43.7.20|6f248d1e6b72893dddf9b0c2b2be1477f2f8c5d08a2ebf6cec57d475a5fe4ae6	1	2026-06-24 17:48:37.384059+00
+login_hour:49.43.7.20|6f248d1e6b72893dddf9b0c2b2be1477f2f8c5d08a2ebf6cec57d475a5fe4ae6	2	2026-06-24 17:16:40.589021+00
+login_email_hour:vishalcric.dav@gmail.com	2	2026-06-24 17:16:41.35931+00
+login_minute:::1|57a3e9cb7be4a4b9fbfed180769bed0c5909fd4d5d112f1298192363e8ea44a1	1	2026-06-25 14:30:53.09805+00
+login_hour:::1|57a3e9cb7be4a4b9fbfed180769bed0c5909fd4d5d112f1298192363e8ea44a1	1	2026-06-25 14:30:53.668884+00
+login_hour:122.168.85.160|4b064da56d595cbeabcaa80fdbf349375a08c256237a165b2c119261bac6977a	1	2026-07-01 06:29:51.378234+00
+login_minute:122.168.87.10|4b064da56d595cbeabcaa80fdbf349375a08c256237a165b2c119261bac6977a	1	2026-07-01 15:57:51.28573+00
+login_hour:122.168.87.10|4b064da56d595cbeabcaa80fdbf349375a08c256237a165b2c119261bac6977a	1	2026-07-01 15:57:52.094424+00
+guest_booking_minute:::1|57a3e9cb7be4a4b9fbfed180769bed0c5909fd4d5d112f1298192363e8ea44a1	1	2026-06-25 15:10:48.945902+00
+guest_booking_minute:125.20.69.26|0ac75d0766b59acffdc729a155508f38283f50dd25f3ce27703cd2bf7d8a2c3e	1	2026-07-02 09:13:35.79749+00
+guest_booking_hour:125.20.69.26|0ac75d0766b59acffdc729a155508f38283f50dd25f3ce27703cd2bf7d8a2c3e	1	2026-07-02 09:13:36.032753+00
+login_minute:125.20.69.26|0ac75d0766b59acffdc729a155508f38283f50dd25f3ce27703cd2bf7d8a2c3e	1	2026-07-02 09:15:07.77181+00
+login_hour:125.20.69.26|0ac75d0766b59acffdc729a155508f38283f50dd25f3ce27703cd2bf7d8a2c3e	2	2026-07-02 09:12:35.754054+00
+newsletter_minute:49.43.1.97|2730e81b6022c16ea5526af84ab33bd9c35fd49eecc85cad4ecc9c18ab8ad4c3	1	2026-07-03 02:44:53.238151+00
+newsletter_hour:49.43.1.97|2730e81b6022c16ea5526af84ab33bd9c35fd49eecc85cad4ecc9c18ab8ad4c3	1	2026-07-03 02:44:54.156467+00
+newsletter_email_hour:secondronak@gmail.com	1	2026-07-03 02:44:54.830158+00
+register_minute:49.43.1.97|2730e81b6022c16ea5526af84ab33bd9c35fd49eecc85cad4ecc9c18ab8ad4c3	1	2026-07-03 02:46:17.723762+00
+register_hour:49.43.1.97|2730e81b6022c16ea5526af84ab33bd9c35fd49eecc85cad4ecc9c18ab8ad4c3	1	2026-07-03 02:46:18.418922+00
+register_email_day:secondronak@gmail.com	1	2026-07-03 02:46:18.676548+00
+guest_booking_minute:49.43.1.97|2730e81b6022c16ea5526af84ab33bd9c35fd49eecc85cad4ecc9c18ab8ad4c3	1	2026-07-03 02:56:19.098563+00
+guest_booking_hour:49.43.1.97|2730e81b6022c16ea5526af84ab33bd9c35fd49eecc85cad4ecc9c18ab8ad4c3	1	2026-07-03 02:56:19.350616+00
+guest_booking_email_hour:secondronak@gmail.com	1	2026-07-03 02:56:19.623386+00
+login_minute:27.54.185.34|dd05f722ad28226ff3a2cd1b1c380a01d7e375c0e5e703df8f7cf68f35ad0d97	1	2026-07-17 06:01:34.66607+00
+login_hour:27.54.185.34|dd05f722ad28226ff3a2cd1b1c380a01d7e375c0e5e703df8f7cf68f35ad0d97	1	2026-07-17 06:01:35.331112+00
+login_minute:122.168.85.27|dd05f722ad28226ff3a2cd1b1c380a01d7e375c0e5e703df8f7cf68f35ad0d97	1	2026-07-18 04:52:44.57162+00
+login_hour:122.168.85.27|dd05f722ad28226ff3a2cd1b1c380a01d7e375c0e5e703df8f7cf68f35ad0d97	1	2026-07-18 04:52:45.290073+00
+register_minute:49.43.1.229|693682961662642fa789093e79c67016526b9d518cdff992f04213daed64f586	1	2026-08-30 12:57:04.51803+00
+register_hour:49.43.1.229|693682961662642fa789093e79c67016526b9d518cdff992f04213daed64f586	1	2026-08-30 12:57:05.252493+00
+register_email_day:harsh@yopmail.com	1	2026-08-30 12:57:05.899068+00
+login_email_hour:harsh@yopmail.com	1	2026-08-30 12:57:18.305196+00
+login_minute:49.43.1.229|693682961662642fa789093e79c67016526b9d518cdff992f04213daed64f586	1	2026-08-30 13:05:40.850499+00
+login_hour:49.43.1.229|693682961662642fa789093e79c67016526b9d518cdff992f04213daed64f586	2	2026-08-30 12:57:18.039036+00
+register_otp_minute:45.248.156.210|501b8f0484096fa0f3fdd1852c3f143127b852066209f5aad256e235c025328e	1	2026-08-31 07:52:22.561116+00
+register_otp_hour:45.248.156.210|501b8f0484096fa0f3fdd1852c3f143127b852066209f5aad256e235c025328e	1	2026-08-31 07:52:23.266777+00
+register_otp_email_hour:dakshita.aiesec@gmail.com	1	2026-08-31 07:52:23.957946+00
+register_minute:45.248.156.210|501b8f0484096fa0f3fdd1852c3f143127b852066209f5aad256e235c025328e	1	2026-08-31 07:52:58.272429+00
+register_hour:45.248.156.210|501b8f0484096fa0f3fdd1852c3f143127b852066209f5aad256e235c025328e	1	2026-08-31 07:52:58.965741+00
+register_email_day:dakshita.aiesec@gmail.com	1	2026-08-31 07:52:59.666197+00
+register_otp_minute:106.219.87.150|6924dc1aacc841327d33211d9db5c4ff4508bb72da65c2871bbd8b17dfcd6d54	1	2026-08-31 15:52:10.823325+00
+register_otp_hour:106.219.87.150|6924dc1aacc841327d33211d9db5c4ff4508bb72da65c2871bbd8b17dfcd6d54	1	2026-08-31 15:52:13.309833+00
+register_otp_email_hour:ameyerog@gmail.com	1	2026-08-31 15:52:14.244677+00
+login_minute:117.99.103.7|18af8af18946159cea363489b061c3aa8b1ccde24e6dfb00c1110a880072674a	1	2026-08-31 15:59:05.207555+00
+login_hour:117.99.103.7|18af8af18946159cea363489b061c3aa8b1ccde24e6dfb00c1110a880072674a	1	2026-08-31 15:59:05.959098+00
+login_minute:49.43.1.14|887a717c381f4dfd9b07f4cb1d5d4ef9e28e82715d79f6688c8fa8bc824c9fa9	1	2026-08-31 15:59:07.905105+00
+login_hour:49.43.1.14|887a717c381f4dfd9b07f4cb1d5d4ef9e28e82715d79f6688c8fa8bc824c9fa9	1	2026-08-31 15:59:08.579632+00
+login_minute:117.99.103.7|746daaf60c6208c772782405606fc19cf10f1b57ab010e5c89d7aae85f95f846	1	2026-08-31 16:00:48.815977+00
+login_hour:117.99.103.7|746daaf60c6208c772782405606fc19cf10f1b57ab010e5c89d7aae85f95f846	1	2026-08-31 16:00:49.137382+00
+login_email_hour:dakshita.bhardwaj@chitkaraschool.in	1	2026-09-01 04:33:45.630254+00
+login_minute:45.248.156.210|011a0b8af9b1ff3b2e80a3da8a8eda45d035ed0c19d5657c7bb6033ba3e459ac	2	2026-09-01 04:33:44.119067+00
+login_hour:45.248.156.210|011a0b8af9b1ff3b2e80a3da8a8eda45d035ed0c19d5657c7bb6033ba3e459ac	2	2026-09-01 04:33:44.963264+00
+login_email_hour:dakshita.aiesec@gmail.com	1	2026-09-01 04:34:00.973319+00
+login_minute:::1|d73ea35fdbd48753ddddfea1a8c8e16b689519991d9f55c720cd8dd1c3cf32fb	1	2026-09-01 09:54:22.431122+00
+login_hour:::1|d73ea35fdbd48753ddddfea1a8c8e16b689519991d9f55c720cd8dd1c3cf32fb	1	2026-09-01 09:54:23.359584+00
+login_minute:223.184.253.45|746daaf60c6208c772782405606fc19cf10f1b57ab010e5c89d7aae85f95f846	1	2026-09-01 17:48:53.212845+00
+login_hour:223.184.253.45|746daaf60c6208c772782405606fc19cf10f1b57ab010e5c89d7aae85f95f846	1	2026-09-01 17:48:53.949032+00
+login_minute:49.43.1.14|c7fc13d5b033dc900711df91a5d629b5db7a41f4cb6bb0fc014bdc91f94b04bd	1	2026-09-02 14:11:45.533433+00
+login_hour:49.43.1.14|c7fc13d5b033dc900711df91a5d629b5db7a41f4cb6bb0fc014bdc91f94b04bd	1	2026-09-02 14:11:46.404183+00
+login_minute:106.219.206.16|3ba8e11c7d7d7b3694064cad9ddbb689dfbdd4ede05395376e196f8a1b970cf0	1	2026-09-13 05:05:15.323287+00
+login_hour:106.219.206.16|3ba8e11c7d7d7b3694064cad9ddbb689dfbdd4ede05395376e196f8a1b970cf0	1	2026-09-13 05:05:16.9629+00
+login_minute:::1|1c82b75a66e3fbb16874888d82d38e174a448dd996fc6e53acb0e12521166553	2	2026-09-15 15:23:14.938776+00
+login_hour:::1|1c82b75a66e3fbb16874888d82d38e174a448dd996fc6e53acb0e12521166553	2	2026-09-15 15:23:15.414439+00
+login_email_hour:harsh.gupta@kadellabs.coma	1	2026-09-15 15:49:07.683102+00
+login_minute:::1|31a7a40cf100fc19a61a100a0b35a2b684f3df95936a2f9c57970b74206294b3	1	2026-09-15 16:39:21.771166+00
+login_hour:::1|31a7a40cf100fc19a61a100a0b35a2b684f3df95936a2f9c57970b74206294b3	3	2026-09-15 15:44:53.738646+00
+login_email_hour:harsh.gupta@kadellabs.com	2	2026-09-15 15:44:54.035901+00
+login_minute:223.188.68.107|f3ab4510c3755a35e37a3647883f0455c0dcd7db9ecb81fea9bce28343470ced	1	2026-09-15 16:58:52.71996+00
+login_hour:223.188.68.107|f3ab4510c3755a35e37a3647883f0455c0dcd7db9ecb81fea9bce28343470ced	1	2026-09-15 16:58:53.493757+00
 \.
 
 
@@ -5401,6 +6947,26 @@ COPY public.newsletter_subscribers (id, email, subscribed_at, status) FROM stdin
 3	harsh.ixora@gmail.com	2026-05-11 05:43:20.788652+00	resubscribed
 11	harsh.wooden@gmail.com	2026-05-11 05:45:00.588557+00	active
 12	mansimeena2326@gmail.com	2026-05-15 14:56:40.594928+00	active
+17	secondronak@gmail.com	2026-07-03 02:44:55.086575+00	active
+\.
+
+
+--
+-- Data for Name: payments; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.payments (id, booking_order_id, guest_appointment_id, client_id, professional_id, amount, status, payment_method, transaction_id, created_at) FROM stdin;
+8b963fb2-613e-413c-9ddb-951955e4c1fb	057b0817-e864-4adb-a580-4e57befa107e	bc46bbb0-929b-4f16-b07a-4aab889d22a6	3bd77851-510e-469a-ab79-87d591d90cad	b9d2077d-69b6-44ba-8c5b-34f960c795e3	200000	completed	mock	mock_057b0817e864_1781613553883	2026-06-16 12:39:28.396553+00
+f86111ef-4a1c-4064-a059-fd8f9de1e4e2	d9629ca1-d58a-4566-956c-a5694b180592	6841214b-366d-4c05-b320-ea5a23af706c	3bd77851-510e-469a-ab79-87d591d90cad	06db9b38-80e1-4933-b020-17d9c9dff899	150000	completed	razorpay	pay_T5QaY1xo4ELlu2	2026-06-24 10:01:30.343456+00
+25dd07c2-5c5c-4705-9a88-39d8494c9f12	b28cf4da-368f-43a3-ab05-2a40fc56d59a	1dec4f1a-1269-4f0f-a3f3-a7a8b94d738e	3bd77851-510e-469a-ab79-87d591d90cad	b9d2077d-69b6-44ba-8c5b-34f960c795e3	200000	completed	razorpay	pay_T5RDL6bt8g9vhM	2026-06-24 10:38:04.160228+00
+fbbfab30-16eb-4770-921c-80674ca535a7	e8132c34-2159-4515-9cd4-3438e931ec14	d7d2dd84-c97c-47a3-a648-21daa9eaff75	3bd77851-510e-469a-ab79-87d591d90cad	b9d2077d-69b6-44ba-8c5b-34f960c795e3	200000	completed	razorpay	pay_T5SNWvHhKPXUGU	2026-06-24 11:46:24.788775+00
+49729a25-301b-4ec0-8e32-edfb25bca0bf	5d375d57-4592-4d06-9579-68ff5871ab85	369fdc87-35d5-4753-9cc4-7745ba148b3c	3bd77851-510e-469a-ab79-87d591d90cad	b9d2077d-69b6-44ba-8c5b-34f960c795e3	200000	completed	razorpay	pay_T5TgM2qpggzvfs	2026-06-24 13:02:53.191802+00
+38716861-dba0-4a7a-9fae-6151c0ac8edb	3eaf87b5-7875-443b-86eb-7e1251366666	deefd759-2348-4736-8c63-fa64762e5c37	b9d2077d-69b6-44ba-8c5b-34f960c795e3	b9d2077d-69b6-44ba-8c5b-34f960c795e3	200000	completed	razorpay	pay_T5Y31FM3N7kXRP	2026-06-24 17:19:15.456994+00
+93c331dd-6866-43ed-9a4f-258721de3b67	f06df669-b813-4dae-a766-9a95671c5b1d	e1b6ccf7-3412-4427-a94d-58250aee8b22	3bd77851-510e-469a-ab79-87d591d90cad	b9d2077d-69b6-44ba-8c5b-34f960c795e3	200000	completed	razorpay	pay_T5u18tawsOJxP3	2026-06-25 14:49:29.672934+00
+324df590-60a8-4b2e-af4e-770c5511c082	d41edd92-4ac8-4f89-92b4-c3a881e2da09	a6b6905b-d8c7-46d9-96bf-07ee63d30b8f	3bd77851-510e-469a-ab79-87d591d90cad	9510a2a3-8186-46b0-ac25-d3760612aabc	50000	completed	razorpay	pay_T5uPOim3ZnNT7P	2026-06-25 15:12:40.544291+00
+d51ef795-9ac8-4ac7-be28-bb73220b7420	cc5d68a9-33a6-4a84-b285-d59fb9570309	d273e8ef-4b56-404c-82b5-be26d7341117	3bd77851-510e-469a-ab79-87d591d90cad	9510a2a3-8186-46b0-ac25-d3760612aabc	50000	completed	razorpay	pay_T68giio1QXZSHX	2026-06-26 05:09:55.395975+00
+ec0e0f77-838c-41cb-8b07-3217ef1a7c7a	0968b18a-ab83-4078-9d0c-bc69a9e9ac13	9e1bdfdc-3c65-4273-a3d1-098c8dfde917	3bd77851-510e-469a-ab79-87d591d90cad	9510a2a3-8186-46b0-ac25-d3760612aabc	50000	completed	razorpay	pay_T8a3r3HC8JLV5o	2026-07-02 09:14:20.32204+00
+8ee418aa-24fd-4f87-a17d-70f263cb2bf0	829a71ea-ca8f-46ab-9066-363680f822b6	73b32cf7-cc93-49fc-a9e4-dcdc4f8e80d4	180a8a45-6ab0-4caf-b724-7e5e85056ec4	b9d2077d-69b6-44ba-8c5b-34f960c795e3	200000	completed	razorpay	pay_T8sAXA2iADNgsX	2026-07-03 02:57:09.287696+00
 \.
 
 
@@ -5409,15 +6975,6 @@ COPY public.newsletter_subscribers (id, email, subscribed_at, status) FROM stdin
 --
 
 COPY public.professional_availability (id, professional_id, day_of_week, start_time, end_time, is_available, created_at, updated_at) FROM stdin;
-be896bdc-523a-4d5e-83f5-d6904a9ffe39	9510a2a3-8186-46b0-ac25-d3760612aabc	2	09:00	17:00	t	2026-03-04 10:00:15.464893+00	2026-03-04 10:00:15.252+00
-4f572ada-ee16-4191-ac07-25aa6e96e03f	9510a2a3-8186-46b0-ac25-d3760612aabc	3	09:00	17:00	t	2026-03-04 10:00:34.872133+00	2026-03-04 10:00:34.708+00
-a6621f16-1e64-4901-9300-471af15a6b79	9510a2a3-8186-46b0-ac25-d3760612aabc	4	09:00	17:58	t	2026-03-04 10:00:42.430262+00	2026-03-04 10:00:42.286+00
-2e81f396-a483-4a29-a0da-541ebaf07ecb	06db9b38-80e1-4933-b020-17d9c9dff899	1	12:00	07:00	t	2026-04-19 08:52:47.608556+00	2026-04-19 08:52:47.496+00
-e79904a9-1348-4828-8ae7-bc3c701888b1	06db9b38-80e1-4933-b020-17d9c9dff899	2	12:00	07:00	t	2026-04-19 08:52:54.698666+00	2026-04-19 08:52:54.59+00
-48d9bbf3-9b44-40fa-8acd-265e243b3473	06db9b38-80e1-4933-b020-17d9c9dff899	3	12:00	07:00	t	2026-04-19 08:53:00.009239+00	2026-04-19 08:52:59.705+00
-21d8771d-fd15-4e8e-b1a3-173e44104929	06db9b38-80e1-4933-b020-17d9c9dff899	4	12:00	07:00	t	2026-04-19 08:53:05.483802+00	2026-04-19 08:53:05.357+00
-d8c2fe11-4f74-4142-a24a-bff3b1659a67	06db9b38-80e1-4933-b020-17d9c9dff899	5	12:00	07:00	t	2026-04-19 08:53:12.282519+00	2026-04-19 08:53:11.711+00
-a95009e9-e66e-4fef-8e96-63afaf9ee5ff	06db9b38-80e1-4933-b020-17d9c9dff899	6	12:00	07:00	t	2026-04-19 08:53:18.565807+00	2026-04-19 08:53:17.986+00
 1699b0d0-3219-450e-8f28-5f25bb72404f	b9d2077d-69b6-44ba-8c5b-34f960c795e3	1	11:00	16:00	t	2026-05-01 10:23:34.547513+00	2026-05-01 10:23:33.942+00
 2a904b95-cd90-4546-a3c4-c649f6bd2100	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2	11:00	16:00	t	2026-05-01 10:23:41.025282+00	2026-05-01 10:23:40.41+00
 d77558d7-b4f5-4dcc-a8a9-5e2bfd920e90	b9d2077d-69b6-44ba-8c5b-34f960c795e3	3	11:00	16:00	t	2026-05-01 10:23:45.30315+00	2026-05-01 10:23:45.207+00
@@ -5431,6 +6988,18 @@ f13d692f-464e-407b-9ddd-da58e6b4c6df	21ffa85f-d84e-49b0-be7f-062710fedf4f	4	11:0
 e332d964-a1c2-422f-95e4-1b034fd63ac3	21ffa85f-d84e-49b0-be7f-062710fedf4f	5	11:00	20:00	t	2026-05-01 11:14:12.75102+00	2026-05-01 11:14:12.178+00
 d6e31205-597e-480b-bd61-7a636b43f224	21ffa85f-d84e-49b0-be7f-062710fedf4f	6	11:00	20:00	t	2026-05-01 11:14:18.363299+00	2026-05-01 11:14:18.254+00
 888c331b-3106-4efc-8b5d-5cfb0e059e29	21ffa85f-d84e-49b0-be7f-062710fedf4f	0	11:00	20:00	t	2026-05-01 11:14:26.616242+00	2026-05-01 11:14:26.502+00
+21d8771d-fd15-4e8e-b1a3-173e44104929	06db9b38-80e1-4933-b020-17d9c9dff899	4	12:00	19:00	t	2026-04-19 08:53:05.483802+00	2026-04-19 08:53:05.357+00
+2e81f396-a483-4a29-a0da-541ebaf07ecb	06db9b38-80e1-4933-b020-17d9c9dff899	1	12:00	19:00	t	2026-04-19 08:52:47.608556+00	2026-04-19 08:52:47.496+00
+48d9bbf3-9b44-40fa-8acd-265e243b3473	06db9b38-80e1-4933-b020-17d9c9dff899	3	12:00	19:00	t	2026-04-19 08:53:00.009239+00	2026-04-19 08:52:59.705+00
+a95009e9-e66e-4fef-8e96-63afaf9ee5ff	06db9b38-80e1-4933-b020-17d9c9dff899	6	12:00	19:00	t	2026-04-19 08:53:18.565807+00	2026-04-19 08:53:17.986+00
+d8c2fe11-4f74-4142-a24a-bff3b1659a67	06db9b38-80e1-4933-b020-17d9c9dff899	5	12:00	19:00	t	2026-04-19 08:53:12.282519+00	2026-04-19 08:53:11.711+00
+e79904a9-1348-4828-8ae7-bc3c701888b1	06db9b38-80e1-4933-b020-17d9c9dff899	2	12:00	19:00	t	2026-04-19 08:52:54.698666+00	2026-04-19 08:52:54.59+00
+6faa964d-c29b-4532-8ad4-0b586ec9a893	9510a2a3-8186-46b0-ac25-d3760612aabc	5	11:00	19:00	t	2026-06-25 11:39:30.653299+00	2026-06-25 11:39:30.653299+00
+12d0ab12-640b-4ff1-8c2f-209ad2bef050	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1	1	18:00	20:00	t	2026-09-01 04:35:45.960159+00	2026-09-01 04:35:45.960159+00
+7f56d603-f733-4ec5-8ec4-180ea9391166	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1	2	18:00	20:00	t	2026-09-01 04:56:29.153392+00	2026-09-01 04:57:24.361+00
+985e6fac-a118-49e0-9d07-beade71777dd	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1	3	18:00	20:00	t	2026-09-01 04:56:45.619211+00	2026-09-01 04:57:33.469+00
+43b22dc0-4d28-4a4b-a85d-cbd717847298	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1	4	18:00	20:00	t	2026-09-01 04:56:59.306794+00	2026-09-01 04:57:41.122+00
+017ac768-0158-4c47-90a4-17c51b357f25	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1	5	18:00	20:00	t	2026-09-01 04:57:10.527013+00	2026-09-01 04:57:49.84+00
 \.
 
 
@@ -5442,7 +7011,9 @@ COPY public.professional_profiles (id, user_id, specialization, license_number, 
 32d1a2f4-4b30-4b87-bd12-ab2c33295866	06db9b38-80e1-4933-b020-17d9c9dff899	Rehabilitation counsellor	A118723	Counseling Psychologist and RCI-registered Rehabilitation Professional offering evidence-based therapy for individuals and couples. Practice integrates multiple approaches including CBT, Psychodynamic Therapy, ACT, EFT, SFT, Behavior Therapy, and Gottman-based Relationship Counseling. Also trained in Art Therapy for emotional expression and regulation. Focus areas include anxiety, stress, relationship concerns, emotional regulation, and personal growth. Sessions are structured, goal-oriented, and tailored to individual needs, with an emphasis on creating a safe, non-judgmental space. Known for a balanced approach combining clinical depth with practical, actionable strategies.	2	150000	t	2026-04-07 11:04:06.083073+00	2026-05-01 10:30:51.263+00	Delhi	Ms.
 7e274d92-e69d-4c24-88e2-71d6f33426b5	b9d2077d-69b6-44ba-8c5b-34f960c795e3	Rehabilitation counsellor	A120938	Psychologist	5	200000	t	2026-04-04 11:00:09.971262+00	2026-05-01 10:31:00.045+00	Ujjain	Mr.
 78aa8be1-8d3e-44a5-838e-be207620d032	21ffa85f-d84e-49b0-be7f-062710fedf4f	General Physician	122132024	Dr. ADITYA JAIN is a compassionate and experienced General Physician dedicated to providing comprehensive primary healthcare for patients of all ages. With a strong focus on preventive medicine, early diagnosis, and holistic treatment\n Dr. JAIN is committed to improving overall health and well-being through personalized care.\nAfter earning a medical degree from RDGMC , Their approach emphasizes accurate diagnosis, evidence-based treatment, and patient education to promote long-term health.\nDr. JAIN is known for attentive listening, clear communication, and a patient-first philosophy. They believe in building lasting relationships with patients, ensuring comfort, trust, and continuity of care.\nCommitted to staying updated with the latest medical advancements, Dr. JAIN regularly participates in medical education programs and professional development activities.\nSpecialties: General Medicine, Preventive Care, Chronic Disease Management\nQualifications: MBBS\nExperience: 2 years in clinical practice\n	2	50000	t	2026-05-01 11:13:05.205333+00	2026-05-01 11:45:40.985+00	Ujjain	Dr.
-a89e0647-ab6f-4aef-ab17-1ad32a6e0171	9510a2a3-8186-46b0-ac25-d3760612aabc	General practice	Pending	\N	\N	\N	f	2026-06-14 07:18:29.440946+00	2026-06-14 07:18:29.440946+00	\N	\N
+8f4940cd-acee-4035-9ac7-31a758efd9f0	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1	Psychologist	.	I am a psychologist, counsellor, and psychology educator with experience supporting children, adolescents, young adults, parents, and educators. My expertise includes emotional and behavioural concerns, stress and anxiety, self-esteem, relationships, academic challenges, coping skills, and personal growth. I follow a warm, empathetic, non-judgmental, and client-centred approach, creating a safe space for individuals to feel heard, develop self-awareness, strengthen coping strategies, and work towards meaningful change.	3	100000	t	2026-08-31 09:16:24.988441+00	2026-08-31 16:00:40.59+00	Chandigarh	\N
+3bc21116-ed9b-46f9-96e4-aaa49af90162	c38b686a-a6f1-41ee-b7e2-5b7abb650fc5	General Physician	sdsdasiudni	uiudic ishe fisifh weuif huiwehf uiwe hfuiwe hfuiweifweiufwieof iwuefyiwef yiw	78	7800	f	2026-09-01 09:56:28.271146+00	2026-09-01 09:56:28.271146+00	sudfkfsh,dkjjf	\N
+a89e0647-ab6f-4aef-ab17-1ad32a6e0171	9510a2a3-8186-46b0-ac25-d3760612aabc	General practice	A120938	Psychologist	5	50000	f	2026-06-14 07:18:29.440946+00	2026-09-01 17:49:34.94+00		\N
 \.
 
 
@@ -5464,7 +7035,75 @@ d2f58ee3-b952-4892-a81d-3d3514c8c1eb	06db9b38-80e1-4933-b020-17d9c9dff899	Art th
 1afd9cc6-4ec1-4b2a-95be-7f835443f44c	b9d2077d-69b6-44ba-8c5b-34f960c795e3	RCI License	Rehabilitation Council of India	2026	https://ywgclhmgavvipuupziwe.supabase.co/storage/v1/object/public/qualifications/b9d2077d-69b6-44ba-8c5b-34f960c795e3/ccec89c02d31c656b6c6bbaac41e61b3.pdf	2026-05-01 10:21:39.824897+00	2026-05-01 10:33:56.934+00	t
 7acaf050-d246-4722-abf5-ae0f1e9aae3e	b9d2077d-69b6-44ba-8c5b-34f960c795e3	Masters in Psychology	Panjab University Chandigarh	2023	https://ywgclhmgavvipuupziwe.supabase.co/storage/v1/object/public/qualifications/b9d2077d-69b6-44ba-8c5b-34f960c795e3/592d5ef7b0f5dc495e0e65cb700c76af.webp	2026-05-01 10:22:41.351707+00	2026-05-01 10:34:00.655+00	t
 c044294e-2c36-4de4-9ddf-85d6a54ff872	b9d2077d-69b6-44ba-8c5b-34f960c795e3	Bachelors in Psychology Hons.	Graphic Era Deemed To Be University	2021	https://ywgclhmgavvipuupziwe.supabase.co/storage/v1/object/public/qualifications/b9d2077d-69b6-44ba-8c5b-34f960c795e3/06f6304ccfbbf5bf0394471bb949bc38.webp	2026-05-01 10:23:16.479406+00	2026-05-01 10:34:04.414+00	t
-68bef063-00cc-4acd-a65b-cf030a791498	21ffa85f-d84e-49b0-be7f-062710fedf4f	Mbbs	Rdgmc	2024	https://ywgclhmgavvipuupziwe.supabase.co/storage/v1/object/public/qualifications/21ffa85f-d84e-49b0-be7f-062710fedf4f/6ea9e7d24d59f549ea6786e733b2de44.webp	2026-05-01 11:18:06.898279+00	2026-05-01 11:18:06.898279+00	\N
+68bef063-00cc-4acd-a65b-cf030a791498	21ffa85f-d84e-49b0-be7f-062710fedf4f	Mbbs	Rdgmc	2024	https://ywgclhmgavvipuupziwe.supabase.co/storage/v1/object/public/qualifications/21ffa85f-d84e-49b0-be7f-062710fedf4f/6ea9e7d24d59f549ea6786e733b2de44.webp	2026-05-01 11:18:06.898279+00	2026-08-31 16:02:49.544+00	t
+74c86a18-dcb6-4b71-bc79-4e9af9743071	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1	B.A honours Applied Psychology	Amity University	2021	https://ywgclhmgavvipuupziwe.supabase.co/storage/v1/object/public/qualifications/aa63a21c-bb5a-482a-9cc6-fbb4965c6da1/d29d6520e9dfe45d9d41b7830b9eebcb.webp	2026-09-01 05:16:14.560436+00	2026-09-01 05:16:14.560436+00	\N
+59c60258-7a4e-489a-9fd0-5f7d3e8d9d0d	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1	M.A Psychology	Panjab University	2023	https://ywgclhmgavvipuupziwe.supabase.co/storage/v1/object/public/qualifications/aa63a21c-bb5a-482a-9cc6-fbb4965c6da1/459fcf04099181b04c172ca6acd65c1a.webp	2026-09-01 05:17:43.038941+00	2026-09-01 05:17:43.038941+00	\N
+ad505944-6e81-4cd4-b256-650eca5518fe	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1	PG Diploma in Guidance and Counselling	Jamia Milia Islamia	2024	https://ywgclhmgavvipuupziwe.supabase.co/storage/v1/object/public/qualifications/aa63a21c-bb5a-482a-9cc6-fbb4965c6da1/cceba5a63bbc1fe205327ff92c82000e.webp	2026-09-01 05:56:53.932783+00	2026-09-01 05:56:53.932783+00	\N
+\.
+
+
+--
+-- Data for Name: professional_slot_reservations; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.professional_slot_reservations (id, professional_id, slot_start_at, slot_end_at, meeting_duration_minutes, meeting_end_at, status, held_by_user_id, booking_order_id, guest_appointment_id, expires_at, created_at, updated_at) FROM stdin;
+877721a6-f522-4df4-87b7-8d091588eb6a	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-06-24 06:30:00+00	2026-06-24 07:30:00+00	\N	\N	released	3bd77851-510e-469a-ab79-87d591d90cad	\N	\N	2026-06-21 14:22:51.58063+00	2026-06-21 14:12:51.58063+00	2026-06-21 14:12:53.142229+00
+d1eb591a-4268-4444-a5b6-c12f4be0508c	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-06-24 06:30:00+00	2026-06-24 07:30:00+00	\N	\N	released	3bd77851-510e-469a-ab79-87d591d90cad	\N	\N	2026-06-21 14:22:53.142229+00	2026-06-21 14:12:53.142229+00	2026-06-21 14:12:54.36671+00
+0bac18ab-8530-4688-a200-ad619c319bac	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-06-24 06:30:00+00	2026-06-24 07:30:00+00	\N	\N	released	3bd77851-510e-469a-ab79-87d591d90cad	\N	\N	2026-06-21 14:22:54.36671+00	2026-06-21 14:12:54.36671+00	2026-06-21 14:12:56.864605+00
+0c235481-47e5-4bca-bfe5-6df6466a3a34	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-06-24 06:30:00+00	2026-06-24 07:30:00+00	\N	\N	released	3bd77851-510e-469a-ab79-87d591d90cad	\N	\N	2026-06-21 14:22:56.864605+00	2026-06-21 14:12:56.864605+00	2026-06-21 14:12:59.981795+00
+95e34bb3-8035-436e-8c65-7b80696ce51e	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-06-24 06:30:00+00	2026-06-24 07:30:00+00	\N	\N	released	3bd77851-510e-469a-ab79-87d591d90cad	\N	\N	2026-06-21 14:22:59.981795+00	2026-06-21 14:12:59.981795+00	2026-06-21 14:13:01.762306+00
+632bc96e-d925-4290-9727-47f708d14902	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-06-24 06:30:00+00	2026-06-24 07:30:00+00	\N	\N	released	3bd77851-510e-469a-ab79-87d591d90cad	\N	\N	2026-06-21 14:23:01.762306+00	2026-06-21 14:13:01.762306+00	2026-06-21 14:13:28.241404+00
+1652bdbd-7a37-467d-87c3-57e79912b014	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-06-24 05:30:00+00	2026-06-24 06:30:00+00	\N	\N	released	3bd77851-510e-469a-ab79-87d591d90cad	\N	\N	2026-06-21 14:23:28.241404+00	2026-06-21 14:13:28.241404+00	2026-06-21 14:13:29.825668+00
+1c166d5c-b97f-4047-a1e4-863c475b7fff	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-06-24 08:30:00+00	2026-06-24 09:30:00+00	\N	\N	released	3bd77851-510e-469a-ab79-87d591d90cad	\N	\N	2026-06-21 14:23:29.825668+00	2026-06-21 14:13:29.825668+00	2026-06-21 14:13:31.393358+00
+4c91c9a1-daa5-4908-8f35-88a302fef806	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-06-24 09:30:00+00	2026-06-24 10:30:00+00	\N	\N	released	3bd77851-510e-469a-ab79-87d591d90cad	\N	\N	2026-06-21 14:23:31.393358+00	2026-06-21 14:13:31.393358+00	2026-06-21 14:13:32.690761+00
+4b0b2e29-ce47-45b9-9477-16d83ffc4431	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-06-24 06:30:00+00	2026-06-24 07:30:00+00	\N	\N	released	3bd77851-510e-469a-ab79-87d591d90cad	\N	\N	2026-06-21 14:23:32.690761+00	2026-06-21 14:13:32.690761+00	2026-06-21 14:13:34.037933+00
+281dc33d-5584-4615-b7d2-85831640f2af	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-06-24 07:30:00+00	2026-06-24 08:30:00+00	\N	\N	released	3bd77851-510e-469a-ab79-87d591d90cad	\N	\N	2026-06-21 14:23:34.037933+00	2026-06-21 14:13:34.037933+00	2026-06-21 14:13:35.366341+00
+497e9746-b28f-433b-b207-c736399398ee	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-06-24 06:30:00+00	2026-06-24 07:30:00+00	\N	\N	released	3bd77851-510e-469a-ab79-87d591d90cad	\N	\N	2026-06-21 14:23:35.366341+00	2026-06-21 14:13:35.366341+00	2026-06-21 14:13:37.056223+00
+c89b6300-5ddf-4a25-9ac4-ec8af55ccb94	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-06-24 05:30:00+00	2026-06-24 06:30:00+00	\N	\N	released	3bd77851-510e-469a-ab79-87d591d90cad	\N	\N	2026-06-21 14:23:37.056223+00	2026-06-21 14:13:37.056223+00	2026-06-21 14:13:38.610867+00
+9374950d-c35a-4e8c-a406-79076ca7a04b	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-06-24 08:30:00+00	2026-06-24 09:30:00+00	\N	\N	released	3bd77851-510e-469a-ab79-87d591d90cad	\N	\N	2026-06-21 14:23:38.610867+00	2026-06-21 14:13:38.610867+00	2026-06-21 14:13:40.109331+00
+a85c943f-8df0-4942-8f98-cbcd726e5a26	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-06-24 09:30:00+00	2026-06-24 10:30:00+00	\N	\N	released	3bd77851-510e-469a-ab79-87d591d90cad	\N	\N	2026-06-21 14:23:40.109331+00	2026-06-21 14:13:40.109331+00	2026-06-21 14:13:41.493825+00
+73ffcda8-d6ad-46ea-924b-0e2c1da46482	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-06-24 06:30:00+00	2026-06-24 07:30:00+00	\N	\N	released	3bd77851-510e-469a-ab79-87d591d90cad	\N	\N	2026-06-21 14:23:41.493825+00	2026-06-21 14:13:41.493825+00	2026-06-21 14:13:43.106676+00
+0750cc88-1d08-415e-a92b-f1c417965753	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-06-24 07:30:00+00	2026-06-24 08:30:00+00	\N	\N	released	3bd77851-510e-469a-ab79-87d591d90cad	\N	\N	2026-06-21 14:23:43.106676+00	2026-06-21 14:13:43.106676+00	2026-06-21 14:13:44.480874+00
+d195a148-2c23-4156-8fe8-27c2d37cc0ed	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-06-24 05:30:00+00	2026-06-24 06:30:00+00	\N	\N	released	3bd77851-510e-469a-ab79-87d591d90cad	\N	\N	2026-06-21 14:23:44.480874+00	2026-06-21 14:13:44.480874+00	2026-06-21 14:13:45.878838+00
+f2ac0137-213e-455c-b973-0b11b8957e23	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-06-24 08:30:00+00	2026-06-24 09:30:00+00	\N	\N	released	3bd77851-510e-469a-ab79-87d591d90cad	\N	\N	2026-06-21 14:23:45.878838+00	2026-06-21 14:13:45.878838+00	2026-06-21 14:13:47.338436+00
+4de9cc16-2895-4b6d-9a3f-c02c37f3ebb7	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-06-24 09:30:00+00	2026-06-24 10:30:00+00	\N	\N	released	3bd77851-510e-469a-ab79-87d591d90cad	\N	\N	2026-06-21 14:23:47.338436+00	2026-06-21 14:13:47.338436+00	2026-06-21 14:14:14.623287+00
+7327f75c-bab9-45ec-90b4-e40a2c3d07c2	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-06-23 05:30:00+00	2026-06-23 06:30:00+00	\N	\N	released	3bd77851-510e-469a-ab79-87d591d90cad	\N	\N	2026-06-21 14:24:14.623287+00	2026-06-21 14:14:14.623287+00	2026-06-21 14:14:34.521266+00
+9bf1065f-e7fe-48bf-900c-cd9aa3bf3fb0	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-06-23 09:30:00+00	2026-06-23 10:30:00+00	\N	\N	expired	3bd77851-510e-469a-ab79-87d591d90cad	\N	\N	2026-06-21 14:24:37.538813+00	2026-06-21 14:14:37.538813+00	2026-06-22 13:13:16.306011+00
+40e51003-502b-4580-a982-0f56c0aa5e56	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-06-25 05:30:00+00	2026-06-25 06:30:00+00	\N	\N	released	3bd77851-510e-469a-ab79-87d591d90cad	\N	\N	2026-06-23 05:42:37.262785+00	2026-06-23 05:32:37.262785+00	2026-06-23 05:35:13.3615+00
+b47b1202-c6de-4c43-924f-7f9a03cd9c42	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-06-23 06:30:00+00	2026-06-23 07:30:00+00	\N	\N	expired	3bd77851-510e-469a-ab79-87d591d90cad	\N	\N	2026-06-23 05:45:19.488231+00	2026-06-23 05:35:19.488231+00	2026-06-23 05:48:16.743206+00
+b248f8f3-961f-4492-8fa3-14f42f5c6de6	06db9b38-80e1-4933-b020-17d9c9dff899	2026-06-25 07:30:00+00	2026-06-25 08:30:00+00	\N	\N	expired	3bd77851-510e-469a-ab79-87d591d90cad	\N	\N	2026-06-24 09:50:39.220038+00	2026-06-24 09:40:39.220038+00	2026-06-24 09:52:40.430863+00
+4a741a11-96e6-4686-ab7d-fffba6fb0461	06db9b38-80e1-4933-b020-17d9c9dff899	2026-06-25 08:30:00+00	2026-06-25 09:30:00+00	60	2026-06-25 09:30:00+00	confirmed	3bd77851-510e-469a-ab79-87d591d90cad	\N	6841214b-366d-4c05-b320-ea5a23af706c	2026-06-25 09:30:00+00	2026-06-24 09:58:18.876976+00	2026-06-24 10:01:12.337156+00
+916cfed6-fa50-46b1-bc52-0004a698d919	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-06-26 06:30:00+00	2026-06-26 07:30:00+00	\N	\N	expired	3bd77851-510e-469a-ab79-87d591d90cad	\N	\N	2026-06-24 10:36:22.132543+00	2026-06-24 10:26:22.132543+00	2026-06-24 10:37:11.95335+00
+e02205f8-5483-4df3-b04f-dcb25cef3ccb	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-06-27 07:30:00+00	2026-06-27 08:30:00+00	60	2026-06-27 08:30:00+00	confirmed	3bd77851-510e-469a-ab79-87d591d90cad	\N	1dec4f1a-1269-4f0f-a3f3-a7a8b94d738e	2026-06-27 08:30:00+00	2026-06-24 10:37:17.920354+00	2026-06-24 10:37:48.913366+00
+6f1eca20-9485-4337-8361-43b434155e2f	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-06-25 05:30:00+00	2026-06-25 06:30:00+00	\N	\N	expired	3bd77851-510e-469a-ab79-87d591d90cad	\N	\N	2026-06-24 11:23:08.250664+00	2026-06-24 11:13:08.250664+00	2026-06-24 11:29:21.299974+00
+a308522d-b084-46e3-8bfa-58de28e8c5b7	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-06-26 06:30:00+00	2026-06-26 07:30:00+00	\N	\N	expired	3bd77851-510e-469a-ab79-87d591d90cad	\N	\N	2026-06-24 11:39:36.134582+00	2026-06-24 11:29:36.134582+00	2026-06-24 11:45:33.290812+00
+d63fec37-77a3-43eb-b0b9-e6217bc0b5d2	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-06-25 05:30:00+00	2026-06-25 06:30:00+00	60	2026-06-25 06:30:00+00	confirmed	3bd77851-510e-469a-ab79-87d591d90cad	\N	d7d2dd84-c97c-47a3-a648-21daa9eaff75	2026-06-25 06:30:00+00	2026-06-24 11:45:38.53408+00	2026-06-24 11:46:12.126363+00
+3f2ab259-79d5-446b-bd18-ffde787dd5da	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-06-26 07:30:00+00	2026-06-26 08:30:00+00	60	2026-06-26 08:30:00+00	confirmed	3bd77851-510e-469a-ab79-87d591d90cad	\N	369fdc87-35d5-4753-9cc4-7745ba148b3c	2026-06-26 08:30:00+00	2026-06-24 13:02:09.515403+00	2026-06-24 13:02:40.648978+00
+b67f3f8c-b262-49a5-8a3f-f25579f969bc	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-06-26 06:30:00+00	2026-06-26 07:30:00+00	\N	\N	expired	cf2e5e84-fcde-4e13-936b-6ab146b8c638	\N	\N	2026-06-24 13:11:23.202827+00	2026-06-24 13:01:23.202827+00	2026-06-24 17:17:46.196269+00
+55f324d5-e5fa-492c-af4b-e85d25827a3f	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-06-25 06:30:00+00	2026-06-25 07:30:00+00	60	2026-06-25 07:30:00+00	confirmed	b9d2077d-69b6-44ba-8c5b-34f960c795e3	\N	deefd759-2348-4736-8c63-fa64762e5c37	2026-06-25 07:30:00+00	2026-06-24 17:18:06.628989+00	2026-06-24 17:18:59.208128+00
+8e89aa8d-7843-4cb1-b7c0-850663edcb22	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-06-27 05:30:00+00	2026-06-27 06:30:00+00	60	2026-06-27 06:30:00+00	confirmed	3bd77851-510e-469a-ab79-87d591d90cad	\N	43e38d9c-0dea-4c8b-93e5-8b5090cc1a3e	2026-06-27 06:30:00+00	2026-06-25 14:40:10.221931+00	2026-06-25 14:40:51.720105+00
+89107982-be7c-4388-8f2c-154b04758119	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-06-27 06:30:00+00	2026-06-27 07:30:00+00	\N	\N	released	3bd77851-510e-469a-ab79-87d591d90cad	\N	\N	2026-06-25 14:51:40.795086+00	2026-06-25 14:41:40.795086+00	2026-06-25 14:42:08.890844+00
+6e7a30a1-e789-4cfd-8a2e-377ac27afa0a	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-06-26 09:30:00+00	2026-06-26 10:30:00+00	60	2026-06-26 10:30:00+00	confirmed	3bd77851-510e-469a-ab79-87d591d90cad	\N	ebc782c6-cef4-4975-b9cd-c63337fba70a	2026-06-26 10:30:00+00	2026-06-25 14:42:13.220975+00	2026-06-25 14:42:48.191902+00
+831a9447-bacf-4e83-be37-20dd5ac871fd	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-06-26 05:30:00+00	2026-06-26 06:30:00+00	60	2026-06-26 06:30:00+00	confirmed	3bd77851-510e-469a-ab79-87d591d90cad	\N	e1b6ccf7-3412-4427-a94d-58250aee8b22	2026-06-26 06:30:00+00	2026-06-25 14:47:47.663718+00	2026-06-25 14:48:22.480901+00
+44d18145-c849-4cdc-ae30-e5f3cb09fec5	9510a2a3-8186-46b0-ac25-d3760612aabc	2026-06-26 09:30:00+00	2026-06-26 10:30:00+00	60	2026-06-26 10:30:00+00	confirmed	3bd77851-510e-469a-ab79-87d591d90cad	\N	a6b6905b-d8c7-46d9-96bf-07ee63d30b8f	2026-06-26 10:30:00+00	2026-06-25 15:10:45.873197+00	2026-06-25 15:11:27.724988+00
+342e1b8e-82b1-45f2-b4e3-bdbd087f0bae	9510a2a3-8186-46b0-ac25-d3760612aabc	2026-06-26 06:30:00+00	2026-06-26 07:30:00+00	60	2026-06-26 07:30:00+00	confirmed	3bd77851-510e-469a-ab79-87d591d90cad	\N	be8b6cf6-0a23-43fe-a67c-cc52167d9c7f	2026-06-26 07:30:00+00	2026-06-25 15:45:21.730101+00	2026-06-25 15:45:56.343159+00
+896b6098-bf02-462e-93f8-01d42151c1a1	9510a2a3-8186-46b0-ac25-d3760612aabc	2026-07-03 06:30:00+00	2026-07-03 07:30:00+00	60	2026-07-03 07:30:00+00	confirmed	3bd77851-510e-469a-ab79-87d591d90cad	\N	d273e8ef-4b56-404c-82b5-be26d7341117	2026-07-03 07:30:00+00	2026-06-26 05:08:52.41276+00	2026-06-26 05:09:31.516819+00
+75aa0a26-3d04-469f-a473-3bf0465e3522	9510a2a3-8186-46b0-ac25-d3760612aabc	2026-07-03 05:30:00+00	2026-07-03 06:30:00+00	60	2026-07-03 06:30:00+00	confirmed	3bd77851-510e-469a-ab79-87d591d90cad	\N	9e1bdfdc-3c65-4273-a3d1-098c8dfde917	2026-07-03 06:30:00+00	2026-07-02 09:13:31.293376+00	2026-07-02 09:14:06.659614+00
+13090a3c-bccc-4e38-84dc-779b9716f1ff	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-07-03 05:30:00+00	2026-07-03 06:30:00+00	60	2026-07-03 06:30:00+00	confirmed	180a8a45-6ab0-4caf-b724-7e5e85056ec4	\N	73b32cf7-cc93-49fc-a9e4-dcdc4f8e80d4	2026-07-03 06:30:00+00	2026-07-03 02:56:03.664138+00	2026-07-03 02:56:57.472939+00
+\.
+
+
+--
+-- Data for Name: registration_email_otps; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.registration_email_otps (id, email, otp_hash, payload, expires_at, attempts, max_attempts, verified_at, consumed_at, created_at) FROM stdin;
+f590ffd7-3c4b-4bdb-b236-390e4ebd8130	fsfdfsdfsf@dsfd.sdf	5554784db1160da2203d939b60d276cb28dc9f067386b009967c0933cff79d61	{"name": "sdfsdfsdf sdf sdfsdf", "role": "client"}	2026-06-16 10:49:49.222+00	0	5	2026-06-16 10:40:22.691197+00	2026-06-16 10:40:25.338006+00	2026-06-16 10:39:49.337061+00
+8b1c2638-0b05-464d-bd2a-6ed91df452ee	asafasd@fdsfs.sdfdff	80d3bb57d3743009dfd6e44a8c14dce891c504ec60f29ee1a2765a997891f8e8	{"name": "Harsh Gupta", "role": "client"}	2026-06-16 10:54:45.889+00	0	5	\N	\N	2026-06-16 10:44:46.129146+00
+f19d9117-113a-4f5a-af80-8aad7b1e48e6	harsh.ixora@gmail.comdsrwwer	b9aea1e63abe0ba9d922e3c208ca10019f4632b346a82d1092b0080e2bc77701	{"name": "Harsh Gupta", "role": "client"}	2026-06-16 11:02:56.021+00	0	5	\N	\N	2026-06-16 10:52:56.144026+00
+ef2bb623-8879-4a64-a43f-779eb2d5a748	asdadasd@sdffg.sfgdfg	2e35f04d27eae5793e4a2b5d1ed3b09d392fc1f3424bdede9a84623e4e2abe96	{"name": "sadasda asdasdadasd", "role": "client"}	2026-06-16 12:04:57.435+00	0	5	2026-06-16 11:55:28.573688+00	2026-06-16 11:55:31.299906+00	2026-06-16 11:54:57.631333+00
+1d12c99d-17e3-40e8-9417-d12c419ca706	dakshita.aiesec@gmail.com	5ebbbded0450174a3457d29c904488426bbe8fa3d83a14de15ebc16964d0ddcb	{"name": "Dakshita Bhardwaj", "role": "professional"}	2026-08-31 08:02:24.122+00	0	5	2026-08-31 07:52:57.984265+00	2026-08-31 07:53:01.884634+00	2026-08-31 07:52:24.708243+00
+cfe60d9c-30b0-4123-828f-9491cf87f886	ameyerog@gmail.com	6a80f2fb38028cc9040f8b5a2a32d5bd034bb61e85ac88b124146bc9e3a5339d	{"name": "Dr Amey  Gore", "role": "professional"}	2026-08-31 16:02:14.456+00	0	5	\N	\N	2026-08-31 15:52:14.634028+00
 \.
 
 
@@ -5473,16 +7112,19 @@ c044294e-2c36-4de4-9ddf-85d6a54ff872	b9d2077d-69b6-44ba-8c5b-34f960c795e3	Bachel
 --
 
 COPY public.users (id, name, email, image, role, phone, created_at, updated_at, phone_country_code) FROM stdin;
-b9d2077d-69b6-44ba-8c5b-34f960c795e3	Vishal Gupta	vishalcric.dav@gmail.com	https://ywgclhmgavvipuupziwe.supabase.co/storage/v1/object/public/profiles/b9d2077d-69b6-44ba-8c5b-34f960c795e3/1777630856177.webp	professional	09981322736	2026-04-04 10:53:15.029296+00	2026-05-16 09:25:39.531+00	\N
-cf2e5e84-fcde-4e13-936b-6ab146b8c638	Super Admin	admin@healthcare.com	\N	admin	\N	2026-03-09 06:32:15.995802+00	2026-06-11 15:03:10.931+00	\N
+3bd77851-510e-469a-ab79-87d591d90cad	sgsgdsvybr	harsh.ixora@gmail.com	https://ywgclhmgavvipuupziwe.supabase.co/storage/v1/object/public/profiles/3bd77851-510e-469a-ab79-87d591d90cad/1776086543948.webp	client	7673648736	2026-04-13 13:14:14.652237+00	2026-09-01 16:30:12.263+00	+91
+9510a2a3-8186-46b0-ac25-d3760612aabc	Harsh	harsh1248gupta@gmail.com	https://ywgclhmgavvipuupziwe.supabase.co/storage/v1/object/public/profiles/9510a2a3-8186-46b0-ac25-d3760612aabc/1776084934982.webp	professional	434343434	2026-03-02 07:41:00.351869+00	2026-07-02 09:15:10.411+00	+244
 cef0b74f-ea58-429f-b67a-7e3758d333e9	sdsdsdsdsddsd sdsddsd	xagela3703@gixpos.com	\N	professional	\N	2026-05-16 11:00:23.553147+00	2026-05-18 08:00:06.079+00	\N
+180a8a45-6ab0-4caf-b724-7e5e85056ec4	Ronak  Gupta	secondronak@gmail.com	\N	client	\N	2026-07-03 02:46:19.516452+00	2026-07-03 03:29:47.266+00	\N
 21ffa85f-d84e-49b0-be7f-062710fedf4f	Aditya Jain	aditya.jain00712@gmail.com	\N	professional	6265888313	2026-05-01 10:28:13.253649+00	2026-05-20 07:14:54.137+00	\N
-9510a2a3-8186-46b0-ac25-d3760612aabc	Harsh	harsh1248gupta@gmail.com	https://ywgclhmgavvipuupziwe.supabase.co/storage/v1/object/public/profiles/9510a2a3-8186-46b0-ac25-d3760612aabc/1776084934982.webp	professional	434343434	2026-03-02 07:41:00.351869+00	2026-06-14 07:12:41.047+00	+244
 6ee89e3c-d5cd-4788-a281-9459b6d4502d	Rishabh  Jain	ujjaineye@gmail.com	\N	professional	\N	2026-05-20 07:18:11.991717+00	2026-05-20 07:18:13.275+00	\N
-3bd77851-510e-469a-ab79-87d591d90cad	sgsgdsvybr	harsh.ixora@gmail.com	https://ywgclhmgavvipuupziwe.supabase.co/storage/v1/object/public/profiles/3bd77851-510e-469a-ab79-87d591d90cad/1776086543948.webp	client	7673648736	2026-04-13 13:14:14.652237+00	2026-06-14 07:40:05.71+00	+91
 05cbe7bb-2908-4619-8fc8-0e2c82c8d792	Testing  news 	harsh2901.websenor@gmail.com	\N	client	\N	2026-04-04 13:52:20.485269+00	2026-04-04 13:53:41.101+00	\N
+c38b686a-a6f1-41ee-b7e2-5b7abb650fc5	Harsh  Testtttt	harsh@yopmail.com	\N	professional	\N	2026-08-30 12:57:06.305493+00	2026-08-30 12:57:19.832+00	\N
+cf2e5e84-fcde-4e13-936b-6ab146b8c638	admin@healthcare.com	admin@healthcare.com	\N	admin	\N	2026-03-09 06:32:15.995802+00	2026-09-15 16:58:56.417+00	\N
 278dd7ce-5591-458b-bde4-396e619ecc9f	Siddhant Mukherjee	siddhant.sid1005@gmail.com	\N	professional	\N	2026-05-21 17:36:56.186569+00	2026-05-21 17:36:58.504+00	\N
 06db9b38-80e1-4933-b020-17d9c9dff899	Lisha Khatri	mindfulhealiing@gmail.com	https://ywgclhmgavvipuupziwe.supabase.co/storage/v1/object/public/profiles/06db9b38-80e1-4933-b020-17d9c9dff899/1775652368109.webp	professional	9625804552	2026-04-07 10:55:23.315805+00	2026-04-19 08:54:31.076+00	\N
+b9d2077d-69b6-44ba-8c5b-34f960c795e3	Vishal Gupta	vishalcric.dav@gmail.com	https://ywgclhmgavvipuupziwe.supabase.co/storage/v1/object/public/profiles/b9d2077d-69b6-44ba-8c5b-34f960c795e3/1777630856177.webp	professional	09981322736	2026-04-04 10:53:15.029296+00	2026-06-24 17:48:41.203+00	\N
+aa63a21c-bb5a-482a-9cc6-fbb4965c6da1	Dakshita Bhardwaj	dakshita.aiesec@gmail.com	https://ywgclhmgavvipuupziwe.supabase.co/storage/v1/object/public/profiles/aa63a21c-bb5a-482a-9cc6-fbb4965c6da1/1788167178858.webp	professional	9289730605	2026-08-31 07:53:00.18416+00	2026-09-01 04:34:02.206+00	+91
 \.
 
 
@@ -5564,6 +7206,16 @@ COPY realtime.schema_migrations (version, inserted_at) FROM stdin;
 20260527120000	2026-06-04 10:32:41
 20260528120000	2026-06-04 10:32:42
 20260603120000	2026-06-04 10:32:43
+20260605120000	2026-07-17 06:01:20
+20260606110000	2026-07-17 06:01:21
+20260616120000	2026-07-17 06:01:25
+20260624120000	2026-07-17 06:01:27
+20260626120000	2026-07-17 06:01:30
+20260706120000	2026-07-17 06:01:31
+20260707120000	2026-07-17 06:01:35
+20260709120000	2026-07-17 06:01:36
+20260714120000	2026-09-09 12:36:01
+20260827120000	2026-09-17 05:18:06
 \.
 
 
@@ -5579,11 +7231,11 @@ COPY realtime.subscription (id, subscription_id, entity, filters, claims, create
 -- Data for Name: buckets; Type: TABLE DATA; Schema: storage; Owner: -
 --
 
-COPY storage.buckets (id, name, owner, created_at, updated_at, public, avif_autodetection, file_size_limit, allowed_mime_types, owner_id, type) FROM stdin;
-profiles	profiles	\N	2026-03-13 16:56:03.062848+00	2026-03-13 16:56:03.062848+00	t	f	\N	\N	\N	STANDARD
-medical-documents	medical-documents	\N	2026-03-13 16:56:03.062848+00	2026-03-13 16:56:03.062848+00	t	f	\N	\N	\N	STANDARD
-qualifications	qualifications	\N	2026-04-13 06:12:08.091458+00	2026-04-13 06:12:08.091458+00	t	f	\N	\N	\N	STANDARD
-blog-covers	blog-covers	\N	2026-06-10 16:11:13.089124+00	2026-06-10 16:11:13.089124+00	t	f	\N	\N	\N	STANDARD
+COPY storage.buckets (id, name, owner, created_at, updated_at, public, avif_autodetection, file_size_limit, allowed_mime_types, owner_id, type, versioning_status) FROM stdin;
+profiles	profiles	\N	2026-03-13 16:56:03.062848+00	2026-03-13 16:56:03.062848+00	t	f	\N	\N	\N	STANDARD	DISABLED
+medical-documents	medical-documents	\N	2026-03-13 16:56:03.062848+00	2026-03-13 16:56:03.062848+00	t	f	\N	\N	\N	STANDARD	DISABLED
+qualifications	qualifications	\N	2026-04-13 06:12:08.091458+00	2026-04-13 06:12:08.091458+00	t	f	\N	\N	\N	STANDARD	DISABLED
+blog-covers	blog-covers	\N	2026-06-10 16:11:13.089124+00	2026-06-10 16:11:13.089124+00	t	f	\N	\N	\N	STANDARD	DISABLED
 \.
 
 
@@ -5669,6 +7321,13 @@ COPY storage.migrations (id, name, hash, executed_at) FROM stdin;
 56	fix-optimized-search-function	b823ed1e418101032fa01374edc9a436e54e3ed4	2026-03-01 15:31:31.752534
 59	drop-unused-functions	38456f13e39691c2bbb4b5151d0d1cdbabd4a8c4	2026-05-06 05:38:29.724151
 60	optimize-existing-functions-again	db35e1c91a9201e59f4fef8d972c2f277d68b157	2026-05-06 05:38:29.749333
+61	mark-filename-immutable	fe0096517ae9d60aaec1d110172ba9036dc66bb7	2026-08-16 10:22:00.441965
+62	object-versioning-core	0b855f00ff3be0bfca91efee02a9858912491a9a	2026-08-29 12:02:09.112918
+63	fix-search-name-relative-to-prefix	c7485e417624f795ce8bb2da21927f48e088904d	2026-08-29 12:02:09.285139
+64	fix-search-by-timestamp-sqli	0af424ecd388a39bb1645184b222185a12149675	2026-08-29 12:02:09.314583
+65	objects-key-version-index	603c1c55658e982d35839001e2c2b59a50703904	2026-09-09 09:24:11.895921
+66	objects-current-version-index	191466c93aa2c46a00e36505577c5fcab8d7cb4b	2026-09-09 09:24:11.910419
+67	objects-null-version-index	15bfe8c35b66642b6c78ba60060fa8793bd2207a	2026-09-09 09:24:11.923054
 \.
 
 
@@ -5676,28 +7335,32 @@ COPY storage.migrations (id, name, hash, executed_at) FROM stdin;
 -- Data for Name: objects; Type: TABLE DATA; Schema: storage; Owner: -
 --
 
-COPY storage.objects (id, bucket_id, name, owner, created_at, updated_at, last_accessed_at, metadata, version, owner_id, user_metadata) FROM stdin;
-43a320da-b9b8-438f-9c30-68780ef4c4ac	medical-documents	3bd77851-510e-469a-ab79-87d591d90cad/d844915cab4a7cfda13b7bc5aec19b2f.webp	3bd77851-510e-469a-ab79-87d591d90cad	2026-03-13 17:27:01.05352+00	2026-03-13 17:27:01.05352+00	2026-03-13 17:27:01.05352+00	{"eTag": "\\"f0d42e843133a21605b61dc8d21fee4f\\"", "size": 32492, "mimetype": "image/webp", "cacheControl": "max-age=3600", "lastModified": "2026-03-13T17:27:02.000Z", "contentLength": 32492, "httpStatusCode": 200}	de1d3cd1-2aae-4612-b9ee-a367d8ba580d	3bd77851-510e-469a-ab79-87d591d90cad	{}
-6c6d063b-9b7e-4255-b8da-13a8233b19e0	profiles	06db9b38-80e1-4933-b020-17d9c9dff899/1775652368109.webp	06db9b38-80e1-4933-b020-17d9c9dff899	2026-04-08 12:46:08.755192+00	2026-04-08 12:46:08.755192+00	2026-04-08 12:46:08.755192+00	{"eTag": "\\"cabad4bef891b09ca21f5e1491ee2f5b\\"", "size": 70116, "mimetype": "image/webp", "cacheControl": "max-age=3600", "lastModified": "2026-04-08T12:46:09.000Z", "contentLength": 70116, "httpStatusCode": 200}	e41d8113-4940-4865-a420-021d0b99677e	06db9b38-80e1-4933-b020-17d9c9dff899	{}
-d27d0107-ac0d-4749-895c-f0bdb0bb0566	medical-documents	3bd77851-510e-469a-ab79-87d591d90cad/16f0da8f3a7ba7975c08b8c720670863.cursorrules	3bd77851-510e-469a-ab79-87d591d90cad	2026-04-13 06:38:33.538897+00	2026-04-13 06:38:33.538897+00	2026-04-13 06:38:33.538897+00	{"eTag": "\\"40b2ccfe7a380d8d7c3c94a35da2fb2d\\"", "size": 1614, "mimetype": "application/octet-stream", "cacheControl": "max-age=3600", "lastModified": "2026-04-13T06:38:34.000Z", "contentLength": 1614, "httpStatusCode": 200}	cfd7292a-712c-4c9d-90ed-ada714f7ba71	3bd77851-510e-469a-ab79-87d591d90cad	{}
-d4fc5b84-3233-4c66-bac5-bc20331f9454	qualifications	9510a2a3-8186-46b0-ac25-d3760612aabc/1a66ddda9f45360cf2b85619b50a5246.cursorrules	9510a2a3-8186-46b0-ac25-d3760612aabc	2026-04-13 06:45:58.167441+00	2026-04-13 06:45:58.167441+00	2026-04-13 06:45:58.167441+00	{"eTag": "\\"40b2ccfe7a380d8d7c3c94a35da2fb2d\\"", "size": 1614, "mimetype": "application/octet-stream", "cacheControl": "max-age=3600", "lastModified": "2026-04-13T06:45:59.000Z", "contentLength": 1614, "httpStatusCode": 200}	8e83cb72-5207-42b7-91b8-2a9e9d26af65	9510a2a3-8186-46b0-ac25-d3760612aabc	{}
-d6fae7a0-4ae3-4bb3-8196-595d058e20a5	qualifications	9510a2a3-8186-46b0-ac25-d3760612aabc/8386d9ac65f09fe9571652b5b8957a94.webp	9510a2a3-8186-46b0-ac25-d3760612aabc	2026-04-13 06:52:03.682775+00	2026-04-13 06:52:03.682775+00	2026-04-13 06:52:03.682775+00	{"eTag": "\\"20f027133869531e1da722c7ccfc38cc\\"", "size": 6680, "mimetype": "image/webp", "cacheControl": "max-age=3600", "lastModified": "2026-04-13T06:52:04.000Z", "contentLength": 6680, "httpStatusCode": 200}	f4487136-4ff6-4f86-87c9-06ee251e15d0	9510a2a3-8186-46b0-ac25-d3760612aabc	{}
-ee181d16-b7c1-4dd7-bbe4-fb28693d83c5	qualifications	9510a2a3-8186-46b0-ac25-d3760612aabc/bdcd6e0d2137574786aaa73f84d6eb19.webp	9510a2a3-8186-46b0-ac25-d3760612aabc	2026-04-13 06:53:16.603043+00	2026-04-13 06:53:16.603043+00	2026-04-13 06:53:16.603043+00	{"eTag": "\\"28dcfe35d49e2165431ee685e9775a69\\"", "size": 66520, "mimetype": "image/webp", "cacheControl": "max-age=3600", "lastModified": "2026-04-13T06:53:17.000Z", "contentLength": 66520, "httpStatusCode": 200}	87ce2e51-840f-481c-b4ea-e165919da5b4	9510a2a3-8186-46b0-ac25-d3760612aabc	{}
-217c3628-ddaf-4d45-8391-89f9bd4a7808	qualifications	06db9b38-80e1-4933-b020-17d9c9dff899/939b8720b752121486bd47845e56522c.webp	06db9b38-80e1-4933-b020-17d9c9dff899	2026-04-13 06:56:24.451238+00	2026-04-13 06:56:24.451238+00	2026-04-13 06:56:24.451238+00	{"eTag": "\\"a8f0f078e9cc03749005c068057dbce3\\"", "size": 170008, "mimetype": "image/webp", "cacheControl": "max-age=3600", "lastModified": "2026-04-13T06:56:25.000Z", "contentLength": 170008, "httpStatusCode": 200}	46b5fa00-6471-4147-9617-1e37a9db7480	06db9b38-80e1-4933-b020-17d9c9dff899	{}
-d8f0bb8c-0937-4b4e-bfeb-65586c94c74d	qualifications	06db9b38-80e1-4933-b020-17d9c9dff899/40812a039859c65786e50704068992cb.pdf	06db9b38-80e1-4933-b020-17d9c9dff899	2026-04-13 06:57:08.581646+00	2026-04-13 06:57:08.581646+00	2026-04-13 06:57:08.581646+00	{"eTag": "\\"fcbb452c7dd31677d953bf126f53f57c\\"", "size": 302671, "mimetype": "application/pdf", "cacheControl": "max-age=3600", "lastModified": "2026-04-13T06:57:09.000Z", "contentLength": 302671, "httpStatusCode": 200}	1235c7ff-4fac-4b97-9b1c-e8633dc5fc57	06db9b38-80e1-4933-b020-17d9c9dff899	{}
-286a8fa0-dd24-4e70-958e-567534943400	qualifications	06db9b38-80e1-4933-b020-17d9c9dff899/eabe1383b31677298b6e1e282b6f193d.webp	06db9b38-80e1-4933-b020-17d9c9dff899	2026-04-13 06:57:57.477246+00	2026-04-13 06:57:57.477246+00	2026-04-13 06:57:57.477246+00	{"eTag": "\\"4b37872571e7f3577290bdca75ac640f\\"", "size": 150538, "mimetype": "image/webp", "cacheControl": "max-age=3600", "lastModified": "2026-04-13T06:57:58.000Z", "contentLength": 150538, "httpStatusCode": 200}	69d3e366-fc69-4bf2-8f5d-6944fa6e1548	06db9b38-80e1-4933-b020-17d9c9dff899	{}
-2af7eb9b-f0d0-4422-a350-7b189e00a55f	qualifications	06db9b38-80e1-4933-b020-17d9c9dff899/023b4d61041dfbcaaf9b57fef0133343.pdf	06db9b38-80e1-4933-b020-17d9c9dff899	2026-04-13 07:02:47.938178+00	2026-04-13 07:02:47.938178+00	2026-04-13 07:02:47.938178+00	{"eTag": "\\"cb875ecbeb4e582dfcc9b03bcf89f981\\"", "size": 2601652, "mimetype": "application/pdf", "cacheControl": "max-age=3600", "lastModified": "2026-04-13T07:02:48.000Z", "contentLength": 2601652, "httpStatusCode": 200}	db638b6a-66c2-4f57-be1e-4fabd9f842b8	06db9b38-80e1-4933-b020-17d9c9dff899	{}
-e483b3dd-811f-409a-86e7-de3df523a7fa	qualifications	06db9b38-80e1-4933-b020-17d9c9dff899/d6d83890f3a8817fd39b66964d72bb8d.pdf	06db9b38-80e1-4933-b020-17d9c9dff899	2026-04-13 07:03:43.107477+00	2026-04-13 07:03:43.107477+00	2026-04-13 07:03:43.107477+00	{"eTag": "\\"e94766e168b8486afce9a5aba9549561\\"", "size": 2609862, "mimetype": "application/pdf", "cacheControl": "max-age=3600", "lastModified": "2026-04-13T07:03:44.000Z", "contentLength": 2609862, "httpStatusCode": 200}	93e9292c-707a-4bef-939d-ae092c62505f	06db9b38-80e1-4933-b020-17d9c9dff899	{}
-ec8a4c7b-aa1f-45c9-8673-fd7cb87361a1	profiles	9510a2a3-8186-46b0-ac25-d3760612aabc/1776084934982.webp	9510a2a3-8186-46b0-ac25-d3760612aabc	2026-04-13 12:55:35.360095+00	2026-04-13 12:55:35.360095+00	2026-04-13 12:55:35.360095+00	{"eTag": "\\"0a5ad057f5c7e0368478bd50f8775ca8\\"", "size": 6066, "mimetype": "image/webp", "cacheControl": "max-age=3600", "lastModified": "2026-04-13T12:55:36.000Z", "contentLength": 6066, "httpStatusCode": 200}	e9af8968-6447-4810-bd36-02f2eb432873	9510a2a3-8186-46b0-ac25-d3760612aabc	{}
-63169976-e4e5-45ff-9bfd-b52d7ad2cad0	profiles	3bd77851-510e-469a-ab79-87d591d90cad/1776086543948.webp	3bd77851-510e-469a-ab79-87d591d90cad	2026-04-13 13:22:25.508514+00	2026-04-13 13:22:25.508514+00	2026-04-13 13:22:25.508514+00	{"eTag": "\\"5f7609b122ea8e5337c551bb8f6fe5be\\"", "size": 8380, "mimetype": "image/webp", "cacheControl": "max-age=3600", "lastModified": "2026-04-13T13:22:26.000Z", "contentLength": 8380, "httpStatusCode": 200}	887bfff0-72bf-44f4-b38f-ea199d63a798	3bd77851-510e-469a-ab79-87d591d90cad	{}
-4e7c32a1-7e69-40f4-b7c1-49cfd1ffee29	qualifications	06db9b38-80e1-4933-b020-17d9c9dff899/bd1487be7646256f9e2096a345624255.pdf	06db9b38-80e1-4933-b020-17d9c9dff899	2026-04-19 08:51:58.861779+00	2026-04-19 08:51:58.861779+00	2026-04-19 08:51:58.861779+00	{"eTag": "\\"004ba0e08869bcb3670eef79e7986344\\"", "size": 291385, "mimetype": "application/pdf", "cacheControl": "max-age=3600", "lastModified": "2026-04-19T08:51:59.000Z", "contentLength": 291385, "httpStatusCode": 200}	3f6e8955-53cb-492d-bfd1-5c1391b124e6	06db9b38-80e1-4933-b020-17d9c9dff899	{}
-1b4164cb-6398-4674-80cb-dc2a4435d401	profiles	b9d2077d-69b6-44ba-8c5b-34f960c795e3/1777630856177.webp	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-05-01 10:20:56.764875+00	2026-05-01 10:20:56.764875+00	2026-05-01 10:20:56.764875+00	{"eTag": "\\"6c7b4db1a5e5e4bc1ae9485b55b43ae3\\"", "size": 66266, "mimetype": "image/webp", "cacheControl": "max-age=3600", "lastModified": "2026-05-01T10:20:57.000Z", "contentLength": 66266, "httpStatusCode": 200}	f6972976-77f6-4dee-8631-3812495d464d	b9d2077d-69b6-44ba-8c5b-34f960c795e3	{}
-0d981862-911f-4207-9d21-5b5d0b2195c8	qualifications	b9d2077d-69b6-44ba-8c5b-34f960c795e3/ccec89c02d31c656b6c6bbaac41e61b3.pdf	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-05-01 10:21:39.236395+00	2026-05-01 10:21:39.236395+00	2026-05-01 10:21:39.236395+00	{"eTag": "\\"6498952e17a2afa73fc147f61f35651e\\"", "size": 1805223, "mimetype": "application/pdf", "cacheControl": "max-age=3600", "lastModified": "2026-05-01T10:21:40.000Z", "contentLength": 1805223, "httpStatusCode": 200}	f6c6c230-9eff-49ee-a070-83ec1c8521aa	b9d2077d-69b6-44ba-8c5b-34f960c795e3	{}
-67b88ce8-afb5-40d0-a3c3-f9391c786158	qualifications	b9d2077d-69b6-44ba-8c5b-34f960c795e3/592d5ef7b0f5dc495e0e65cb700c76af.webp	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-05-01 10:22:40.177236+00	2026-05-01 10:22:40.177236+00	2026-05-01 10:22:40.177236+00	{"eTag": "\\"df6d6a4f4f3c62e0aba00c6dc70f8edf\\"", "size": 155312, "mimetype": "image/webp", "cacheControl": "max-age=3600", "lastModified": "2026-05-01T10:22:41.000Z", "contentLength": 155312, "httpStatusCode": 200}	5c07d1c5-4bfd-468a-9af2-5865c343338b	b9d2077d-69b6-44ba-8c5b-34f960c795e3	{}
-71636aad-2132-405d-afff-0b13704b9c0f	qualifications	b9d2077d-69b6-44ba-8c5b-34f960c795e3/06f6304ccfbbf5bf0394471bb949bc38.webp	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-05-01 10:23:15.989488+00	2026-05-01 10:23:15.989488+00	2026-05-01 10:23:15.989488+00	{"eTag": "\\"17abd739e2f9787de966beded7baeba5\\"", "size": 77916, "mimetype": "image/webp", "cacheControl": "max-age=3600", "lastModified": "2026-05-01T10:23:16.000Z", "contentLength": 77916, "httpStatusCode": 200}	26e94dfd-fbcf-4a93-a257-1f524fbd3f5d	b9d2077d-69b6-44ba-8c5b-34f960c795e3	{}
-c931fda5-98f5-4622-8504-6ca576ffb12c	qualifications	21ffa85f-d84e-49b0-be7f-062710fedf4f/6ea9e7d24d59f549ea6786e733b2de44.webp	21ffa85f-d84e-49b0-be7f-062710fedf4f	2026-05-01 11:18:06.631117+00	2026-05-01 11:18:06.631117+00	2026-05-01 11:18:06.631117+00	{"eTag": "\\"5636b70b49a7ab30c202ca918d3cfd2a\\"", "size": 73874, "mimetype": "image/webp", "cacheControl": "max-age=3600", "lastModified": "2026-05-01T11:18:07.000Z", "contentLength": 73874, "httpStatusCode": 200}	bbb5c847-fb7b-4e06-99e3-9387a8a1b0b0	21ffa85f-d84e-49b0-be7f-062710fedf4f	{}
-6234b9ef-3ad1-40be-8f00-055e63167f67	profiles	8a5ec858-3b61-453a-aa19-008680673ebc/1778439297725.webp	8a5ec858-3b61-453a-aa19-008680673ebc	2026-05-10 18:54:58.348849+00	2026-05-10 18:54:58.348849+00	2026-05-10 18:54:58.348849+00	{"eTag": "\\"7a1700616f2f382d42495f239aed3a35\\"", "size": 24408, "mimetype": "image/webp", "cacheControl": "max-age=3600", "lastModified": "2026-05-10T18:54:59.000Z", "contentLength": 24408, "httpStatusCode": 200}	2d20aed6-9862-481a-aa9f-75ed6900e4f5	8a5ec858-3b61-453a-aa19-008680673ebc	{}
-e87dc39b-6123-4455-bee9-7ef9af002148	medical-documents	3bd77851-510e-469a-ab79-87d591d90cad/4c8bd52799facc0de694824471d01eab.webp	3bd77851-510e-469a-ab79-87d591d90cad	2026-05-18 08:13:24.34983+00	2026-05-18 08:13:24.34983+00	2026-05-18 08:13:24.34983+00	{"eTag": "\\"3ed83d0086ce513850f757a5fe9708b2\\"", "size": 181342, "mimetype": "image/webp", "cacheControl": "max-age=3600", "lastModified": "2026-05-18T08:13:25.000Z", "contentLength": 181342, "httpStatusCode": 200}	b4fce05b-445a-48ac-8ab3-a3c3e6218cdb	3bd77851-510e-469a-ab79-87d591d90cad	{}
+COPY storage.objects (id, bucket_id, name, owner, created_at, updated_at, last_accessed_at, metadata, version, owner_id, user_metadata, archived_at, is_delete_marker, is_versioned) FROM stdin;
+43a320da-b9b8-438f-9c30-68780ef4c4ac	medical-documents	3bd77851-510e-469a-ab79-87d591d90cad/d844915cab4a7cfda13b7bc5aec19b2f.webp	3bd77851-510e-469a-ab79-87d591d90cad	2026-03-13 17:27:01.05352+00	2026-03-13 17:27:01.05352+00	2026-03-13 17:27:01.05352+00	{"eTag": "\\"f0d42e843133a21605b61dc8d21fee4f\\"", "size": 32492, "mimetype": "image/webp", "cacheControl": "max-age=3600", "lastModified": "2026-03-13T17:27:02.000Z", "contentLength": 32492, "httpStatusCode": 200}	de1d3cd1-2aae-4612-b9ee-a367d8ba580d	3bd77851-510e-469a-ab79-87d591d90cad	{}	\N	f	f
+6c6d063b-9b7e-4255-b8da-13a8233b19e0	profiles	06db9b38-80e1-4933-b020-17d9c9dff899/1775652368109.webp	06db9b38-80e1-4933-b020-17d9c9dff899	2026-04-08 12:46:08.755192+00	2026-04-08 12:46:08.755192+00	2026-04-08 12:46:08.755192+00	{"eTag": "\\"cabad4bef891b09ca21f5e1491ee2f5b\\"", "size": 70116, "mimetype": "image/webp", "cacheControl": "max-age=3600", "lastModified": "2026-04-08T12:46:09.000Z", "contentLength": 70116, "httpStatusCode": 200}	e41d8113-4940-4865-a420-021d0b99677e	06db9b38-80e1-4933-b020-17d9c9dff899	{}	\N	f	f
+d27d0107-ac0d-4749-895c-f0bdb0bb0566	medical-documents	3bd77851-510e-469a-ab79-87d591d90cad/16f0da8f3a7ba7975c08b8c720670863.cursorrules	3bd77851-510e-469a-ab79-87d591d90cad	2026-04-13 06:38:33.538897+00	2026-04-13 06:38:33.538897+00	2026-04-13 06:38:33.538897+00	{"eTag": "\\"40b2ccfe7a380d8d7c3c94a35da2fb2d\\"", "size": 1614, "mimetype": "application/octet-stream", "cacheControl": "max-age=3600", "lastModified": "2026-04-13T06:38:34.000Z", "contentLength": 1614, "httpStatusCode": 200}	cfd7292a-712c-4c9d-90ed-ada714f7ba71	3bd77851-510e-469a-ab79-87d591d90cad	{}	\N	f	f
+d4fc5b84-3233-4c66-bac5-bc20331f9454	qualifications	9510a2a3-8186-46b0-ac25-d3760612aabc/1a66ddda9f45360cf2b85619b50a5246.cursorrules	9510a2a3-8186-46b0-ac25-d3760612aabc	2026-04-13 06:45:58.167441+00	2026-04-13 06:45:58.167441+00	2026-04-13 06:45:58.167441+00	{"eTag": "\\"40b2ccfe7a380d8d7c3c94a35da2fb2d\\"", "size": 1614, "mimetype": "application/octet-stream", "cacheControl": "max-age=3600", "lastModified": "2026-04-13T06:45:59.000Z", "contentLength": 1614, "httpStatusCode": 200}	8e83cb72-5207-42b7-91b8-2a9e9d26af65	9510a2a3-8186-46b0-ac25-d3760612aabc	{}	\N	f	f
+d6fae7a0-4ae3-4bb3-8196-595d058e20a5	qualifications	9510a2a3-8186-46b0-ac25-d3760612aabc/8386d9ac65f09fe9571652b5b8957a94.webp	9510a2a3-8186-46b0-ac25-d3760612aabc	2026-04-13 06:52:03.682775+00	2026-04-13 06:52:03.682775+00	2026-04-13 06:52:03.682775+00	{"eTag": "\\"20f027133869531e1da722c7ccfc38cc\\"", "size": 6680, "mimetype": "image/webp", "cacheControl": "max-age=3600", "lastModified": "2026-04-13T06:52:04.000Z", "contentLength": 6680, "httpStatusCode": 200}	f4487136-4ff6-4f86-87c9-06ee251e15d0	9510a2a3-8186-46b0-ac25-d3760612aabc	{}	\N	f	f
+ee181d16-b7c1-4dd7-bbe4-fb28693d83c5	qualifications	9510a2a3-8186-46b0-ac25-d3760612aabc/bdcd6e0d2137574786aaa73f84d6eb19.webp	9510a2a3-8186-46b0-ac25-d3760612aabc	2026-04-13 06:53:16.603043+00	2026-04-13 06:53:16.603043+00	2026-04-13 06:53:16.603043+00	{"eTag": "\\"28dcfe35d49e2165431ee685e9775a69\\"", "size": 66520, "mimetype": "image/webp", "cacheControl": "max-age=3600", "lastModified": "2026-04-13T06:53:17.000Z", "contentLength": 66520, "httpStatusCode": 200}	87ce2e51-840f-481c-b4ea-e165919da5b4	9510a2a3-8186-46b0-ac25-d3760612aabc	{}	\N	f	f
+217c3628-ddaf-4d45-8391-89f9bd4a7808	qualifications	06db9b38-80e1-4933-b020-17d9c9dff899/939b8720b752121486bd47845e56522c.webp	06db9b38-80e1-4933-b020-17d9c9dff899	2026-04-13 06:56:24.451238+00	2026-04-13 06:56:24.451238+00	2026-04-13 06:56:24.451238+00	{"eTag": "\\"a8f0f078e9cc03749005c068057dbce3\\"", "size": 170008, "mimetype": "image/webp", "cacheControl": "max-age=3600", "lastModified": "2026-04-13T06:56:25.000Z", "contentLength": 170008, "httpStatusCode": 200}	46b5fa00-6471-4147-9617-1e37a9db7480	06db9b38-80e1-4933-b020-17d9c9dff899	{}	\N	f	f
+d8f0bb8c-0937-4b4e-bfeb-65586c94c74d	qualifications	06db9b38-80e1-4933-b020-17d9c9dff899/40812a039859c65786e50704068992cb.pdf	06db9b38-80e1-4933-b020-17d9c9dff899	2026-04-13 06:57:08.581646+00	2026-04-13 06:57:08.581646+00	2026-04-13 06:57:08.581646+00	{"eTag": "\\"fcbb452c7dd31677d953bf126f53f57c\\"", "size": 302671, "mimetype": "application/pdf", "cacheControl": "max-age=3600", "lastModified": "2026-04-13T06:57:09.000Z", "contentLength": 302671, "httpStatusCode": 200}	1235c7ff-4fac-4b97-9b1c-e8633dc5fc57	06db9b38-80e1-4933-b020-17d9c9dff899	{}	\N	f	f
+286a8fa0-dd24-4e70-958e-567534943400	qualifications	06db9b38-80e1-4933-b020-17d9c9dff899/eabe1383b31677298b6e1e282b6f193d.webp	06db9b38-80e1-4933-b020-17d9c9dff899	2026-04-13 06:57:57.477246+00	2026-04-13 06:57:57.477246+00	2026-04-13 06:57:57.477246+00	{"eTag": "\\"4b37872571e7f3577290bdca75ac640f\\"", "size": 150538, "mimetype": "image/webp", "cacheControl": "max-age=3600", "lastModified": "2026-04-13T06:57:58.000Z", "contentLength": 150538, "httpStatusCode": 200}	69d3e366-fc69-4bf2-8f5d-6944fa6e1548	06db9b38-80e1-4933-b020-17d9c9dff899	{}	\N	f	f
+2af7eb9b-f0d0-4422-a350-7b189e00a55f	qualifications	06db9b38-80e1-4933-b020-17d9c9dff899/023b4d61041dfbcaaf9b57fef0133343.pdf	06db9b38-80e1-4933-b020-17d9c9dff899	2026-04-13 07:02:47.938178+00	2026-04-13 07:02:47.938178+00	2026-04-13 07:02:47.938178+00	{"eTag": "\\"cb875ecbeb4e582dfcc9b03bcf89f981\\"", "size": 2601652, "mimetype": "application/pdf", "cacheControl": "max-age=3600", "lastModified": "2026-04-13T07:02:48.000Z", "contentLength": 2601652, "httpStatusCode": 200}	db638b6a-66c2-4f57-be1e-4fabd9f842b8	06db9b38-80e1-4933-b020-17d9c9dff899	{}	\N	f	f
+e483b3dd-811f-409a-86e7-de3df523a7fa	qualifications	06db9b38-80e1-4933-b020-17d9c9dff899/d6d83890f3a8817fd39b66964d72bb8d.pdf	06db9b38-80e1-4933-b020-17d9c9dff899	2026-04-13 07:03:43.107477+00	2026-04-13 07:03:43.107477+00	2026-04-13 07:03:43.107477+00	{"eTag": "\\"e94766e168b8486afce9a5aba9549561\\"", "size": 2609862, "mimetype": "application/pdf", "cacheControl": "max-age=3600", "lastModified": "2026-04-13T07:03:44.000Z", "contentLength": 2609862, "httpStatusCode": 200}	93e9292c-707a-4bef-939d-ae092c62505f	06db9b38-80e1-4933-b020-17d9c9dff899	{}	\N	f	f
+ec8a4c7b-aa1f-45c9-8673-fd7cb87361a1	profiles	9510a2a3-8186-46b0-ac25-d3760612aabc/1776084934982.webp	9510a2a3-8186-46b0-ac25-d3760612aabc	2026-04-13 12:55:35.360095+00	2026-04-13 12:55:35.360095+00	2026-04-13 12:55:35.360095+00	{"eTag": "\\"0a5ad057f5c7e0368478bd50f8775ca8\\"", "size": 6066, "mimetype": "image/webp", "cacheControl": "max-age=3600", "lastModified": "2026-04-13T12:55:36.000Z", "contentLength": 6066, "httpStatusCode": 200}	e9af8968-6447-4810-bd36-02f2eb432873	9510a2a3-8186-46b0-ac25-d3760612aabc	{}	\N	f	f
+63169976-e4e5-45ff-9bfd-b52d7ad2cad0	profiles	3bd77851-510e-469a-ab79-87d591d90cad/1776086543948.webp	3bd77851-510e-469a-ab79-87d591d90cad	2026-04-13 13:22:25.508514+00	2026-04-13 13:22:25.508514+00	2026-04-13 13:22:25.508514+00	{"eTag": "\\"5f7609b122ea8e5337c551bb8f6fe5be\\"", "size": 8380, "mimetype": "image/webp", "cacheControl": "max-age=3600", "lastModified": "2026-04-13T13:22:26.000Z", "contentLength": 8380, "httpStatusCode": 200}	887bfff0-72bf-44f4-b38f-ea199d63a798	3bd77851-510e-469a-ab79-87d591d90cad	{}	\N	f	f
+4e7c32a1-7e69-40f4-b7c1-49cfd1ffee29	qualifications	06db9b38-80e1-4933-b020-17d9c9dff899/bd1487be7646256f9e2096a345624255.pdf	06db9b38-80e1-4933-b020-17d9c9dff899	2026-04-19 08:51:58.861779+00	2026-04-19 08:51:58.861779+00	2026-04-19 08:51:58.861779+00	{"eTag": "\\"004ba0e08869bcb3670eef79e7986344\\"", "size": 291385, "mimetype": "application/pdf", "cacheControl": "max-age=3600", "lastModified": "2026-04-19T08:51:59.000Z", "contentLength": 291385, "httpStatusCode": 200}	3f6e8955-53cb-492d-bfd1-5c1391b124e6	06db9b38-80e1-4933-b020-17d9c9dff899	{}	\N	f	f
+1b4164cb-6398-4674-80cb-dc2a4435d401	profiles	b9d2077d-69b6-44ba-8c5b-34f960c795e3/1777630856177.webp	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-05-01 10:20:56.764875+00	2026-05-01 10:20:56.764875+00	2026-05-01 10:20:56.764875+00	{"eTag": "\\"6c7b4db1a5e5e4bc1ae9485b55b43ae3\\"", "size": 66266, "mimetype": "image/webp", "cacheControl": "max-age=3600", "lastModified": "2026-05-01T10:20:57.000Z", "contentLength": 66266, "httpStatusCode": 200}	f6972976-77f6-4dee-8631-3812495d464d	b9d2077d-69b6-44ba-8c5b-34f960c795e3	{}	\N	f	f
+0d981862-911f-4207-9d21-5b5d0b2195c8	qualifications	b9d2077d-69b6-44ba-8c5b-34f960c795e3/ccec89c02d31c656b6c6bbaac41e61b3.pdf	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-05-01 10:21:39.236395+00	2026-05-01 10:21:39.236395+00	2026-05-01 10:21:39.236395+00	{"eTag": "\\"6498952e17a2afa73fc147f61f35651e\\"", "size": 1805223, "mimetype": "application/pdf", "cacheControl": "max-age=3600", "lastModified": "2026-05-01T10:21:40.000Z", "contentLength": 1805223, "httpStatusCode": 200}	f6c6c230-9eff-49ee-a070-83ec1c8521aa	b9d2077d-69b6-44ba-8c5b-34f960c795e3	{}	\N	f	f
+67b88ce8-afb5-40d0-a3c3-f9391c786158	qualifications	b9d2077d-69b6-44ba-8c5b-34f960c795e3/592d5ef7b0f5dc495e0e65cb700c76af.webp	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-05-01 10:22:40.177236+00	2026-05-01 10:22:40.177236+00	2026-05-01 10:22:40.177236+00	{"eTag": "\\"df6d6a4f4f3c62e0aba00c6dc70f8edf\\"", "size": 155312, "mimetype": "image/webp", "cacheControl": "max-age=3600", "lastModified": "2026-05-01T10:22:41.000Z", "contentLength": 155312, "httpStatusCode": 200}	5c07d1c5-4bfd-468a-9af2-5865c343338b	b9d2077d-69b6-44ba-8c5b-34f960c795e3	{}	\N	f	f
+71636aad-2132-405d-afff-0b13704b9c0f	qualifications	b9d2077d-69b6-44ba-8c5b-34f960c795e3/06f6304ccfbbf5bf0394471bb949bc38.webp	b9d2077d-69b6-44ba-8c5b-34f960c795e3	2026-05-01 10:23:15.989488+00	2026-05-01 10:23:15.989488+00	2026-05-01 10:23:15.989488+00	{"eTag": "\\"17abd739e2f9787de966beded7baeba5\\"", "size": 77916, "mimetype": "image/webp", "cacheControl": "max-age=3600", "lastModified": "2026-05-01T10:23:16.000Z", "contentLength": 77916, "httpStatusCode": 200}	26e94dfd-fbcf-4a93-a257-1f524fbd3f5d	b9d2077d-69b6-44ba-8c5b-34f960c795e3	{}	\N	f	f
+c931fda5-98f5-4622-8504-6ca576ffb12c	qualifications	21ffa85f-d84e-49b0-be7f-062710fedf4f/6ea9e7d24d59f549ea6786e733b2de44.webp	21ffa85f-d84e-49b0-be7f-062710fedf4f	2026-05-01 11:18:06.631117+00	2026-05-01 11:18:06.631117+00	2026-05-01 11:18:06.631117+00	{"eTag": "\\"5636b70b49a7ab30c202ca918d3cfd2a\\"", "size": 73874, "mimetype": "image/webp", "cacheControl": "max-age=3600", "lastModified": "2026-05-01T11:18:07.000Z", "contentLength": 73874, "httpStatusCode": 200}	bbb5c847-fb7b-4e06-99e3-9387a8a1b0b0	21ffa85f-d84e-49b0-be7f-062710fedf4f	{}	\N	f	f
+6234b9ef-3ad1-40be-8f00-055e63167f67	profiles	8a5ec858-3b61-453a-aa19-008680673ebc/1778439297725.webp	8a5ec858-3b61-453a-aa19-008680673ebc	2026-05-10 18:54:58.348849+00	2026-05-10 18:54:58.348849+00	2026-05-10 18:54:58.348849+00	{"eTag": "\\"7a1700616f2f382d42495f239aed3a35\\"", "size": 24408, "mimetype": "image/webp", "cacheControl": "max-age=3600", "lastModified": "2026-05-10T18:54:59.000Z", "contentLength": 24408, "httpStatusCode": 200}	2d20aed6-9862-481a-aa9f-75ed6900e4f5	8a5ec858-3b61-453a-aa19-008680673ebc	{}	\N	f	f
+e87dc39b-6123-4455-bee9-7ef9af002148	medical-documents	3bd77851-510e-469a-ab79-87d591d90cad/4c8bd52799facc0de694824471d01eab.webp	3bd77851-510e-469a-ab79-87d591d90cad	2026-05-18 08:13:24.34983+00	2026-05-18 08:13:24.34983+00	2026-05-18 08:13:24.34983+00	{"eTag": "\\"3ed83d0086ce513850f757a5fe9708b2\\"", "size": 181342, "mimetype": "image/webp", "cacheControl": "max-age=3600", "lastModified": "2026-05-18T08:13:25.000Z", "contentLength": 181342, "httpStatusCode": 200}	b4fce05b-445a-48ac-8ab3-a3c3e6218cdb	3bd77851-510e-469a-ab79-87d591d90cad	{}	\N	f	f
+bfdca095-9406-4bff-9a23-7b55ac25e0f8	profiles	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1/1788167178858.webp	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1	2026-08-31 09:06:19.509323+00	2026-08-31 09:06:19.509323+00	2026-08-31 09:06:19.509323+00	{"eTag": "\\"8914822773169cbb2f7d39e8cfa4a796\\"", "size": 89990, "mimetype": "image/webp", "cacheControl": "max-age=3600", "lastModified": "2026-08-31T09:06:20.000Z", "contentLength": 89990, "httpStatusCode": 200}	13cb65b9-56a9-4a37-9a15-1d87cd22145a	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1	{}	\N	f	f
+f825b6a9-c8c0-4b70-9c2e-f7d7411dd588	qualifications	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1/d29d6520e9dfe45d9d41b7830b9eebcb.webp	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1	2026-09-01 05:16:13.584978+00	2026-09-01 05:16:13.584978+00	2026-09-01 05:16:13.584978+00	{"eTag": "\\"49e738649df8b626415b9335f942731b\\"", "size": 48744, "mimetype": "image/webp", "cacheControl": "max-age=3600", "lastModified": "2026-09-01T05:16:14.000Z", "contentLength": 48744, "httpStatusCode": 200}	4d885961-842c-458f-a199-a139c3785537	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1	{}	\N	f	f
+d822c920-bc91-4257-8027-451e3632fb90	qualifications	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1/459fcf04099181b04c172ca6acd65c1a.webp	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1	2026-09-01 05:17:42.245871+00	2026-09-01 05:17:42.245871+00	2026-09-01 05:17:42.245871+00	{"eTag": "\\"4ee98b8d13726191b8b7a44a33168aa6\\"", "size": 80006, "mimetype": "image/webp", "cacheControl": "max-age=3600", "lastModified": "2026-09-01T05:17:43.000Z", "contentLength": 80006, "httpStatusCode": 200}	0be34178-d201-4f00-aeb0-9674035cd02f	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1	{}	\N	f	f
+3ab21692-908e-439c-8729-9d3120f478d5	qualifications	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1/cceba5a63bbc1fe205327ff92c82000e.webp	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1	2026-09-01 05:56:53.018095+00	2026-09-01 05:56:53.018095+00	2026-09-01 05:56:53.018095+00	{"eTag": "\\"34b9193e8f843bb0bdc063ec1138383f\\"", "size": 59984, "mimetype": "image/webp", "cacheControl": "max-age=3600", "lastModified": "2026-09-01T05:56:53.000Z", "contentLength": 59984, "httpStatusCode": 200}	c947296a-09e8-4ea2-a693-1f7927799b3a	aa63a21c-bb5a-482a-9cc6-fbb4965c6da1	{}	\N	f	f
 \.
 
 
@@ -5737,7 +7400,7 @@ COPY vault.secrets (id, name, description, secret, key_id, nonce, created_at, up
 -- Name: refresh_tokens_id_seq; Type: SEQUENCE SET; Schema: auth; Owner: -
 --
 
-SELECT pg_catalog.setval('auth.refresh_tokens_id_seq', 224, true);
+SELECT pg_catalog.setval('auth.refresh_tokens_id_seq', 328, true);
 
 
 --
@@ -5751,7 +7414,7 @@ SELECT pg_catalog.setval('public.blog_post_views_id_seq', 23, true);
 -- Name: newsletter_subscribers_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.newsletter_subscribers_id_seq', 16, true);
+SELECT pg_catalog.setval('public.newsletter_subscribers_id_seq', 17, true);
 
 
 --
@@ -5855,6 +7518,38 @@ ALTER TABLE ONLY auth.mfa_factors
 
 ALTER TABLE ONLY auth.mfa_factors
     ADD CONSTRAINT mfa_factors_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: mfa_recovery_code_sets mfa_recovery_code_sets_mfa_factor_id_key; Type: CONSTRAINT; Schema: auth; Owner: -
+--
+
+ALTER TABLE ONLY auth.mfa_recovery_code_sets
+    ADD CONSTRAINT mfa_recovery_code_sets_mfa_factor_id_key UNIQUE (mfa_factor_id);
+
+
+--
+-- Name: mfa_recovery_code_sets mfa_recovery_code_sets_pkey; Type: CONSTRAINT; Schema: auth; Owner: -
+--
+
+ALTER TABLE ONLY auth.mfa_recovery_code_sets
+    ADD CONSTRAINT mfa_recovery_code_sets_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: mfa_recovery_code_sets mfa_recovery_code_sets_user_id_key; Type: CONSTRAINT; Schema: auth; Owner: -
+--
+
+ALTER TABLE ONLY auth.mfa_recovery_code_sets
+    ADD CONSTRAINT mfa_recovery_code_sets_user_id_key UNIQUE (user_id);
+
+
+--
+-- Name: mfa_recovery_codes mfa_recovery_codes_pkey; Type: CONSTRAINT; Schema: auth; Owner: -
+--
+
+ALTER TABLE ONLY auth.mfa_recovery_codes
+    ADD CONSTRAINT mfa_recovery_codes_pkey PRIMARY KEY (id);
 
 
 --
@@ -5970,6 +7665,22 @@ ALTER TABLE ONLY auth.schema_migrations
 
 
 --
+-- Name: scim_tokens scim_tokens_pkey; Type: CONSTRAINT; Schema: auth; Owner: -
+--
+
+ALTER TABLE ONLY auth.scim_tokens
+    ADD CONSTRAINT scim_tokens_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: scim_users scim_users_pkey; Type: CONSTRAINT; Schema: auth; Owner: -
+--
+
+ALTER TABLE ONLY auth.scim_users
+    ADD CONSTRAINT scim_users_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: sessions sessions_pkey; Type: CONSTRAINT; Schema: auth; Owner: -
 --
 
@@ -6031,6 +7742,14 @@ ALTER TABLE ONLY auth.webauthn_credentials
 
 ALTER TABLE ONLY public.admin_notifications
     ADD CONSTRAINT admin_notifications_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: app_settings app_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.app_settings
+    ADD CONSTRAINT app_settings_pkey PRIMARY KEY (key);
 
 
 --
@@ -6106,6 +7825,22 @@ ALTER TABLE ONLY public.blog_posts
 
 
 --
+-- Name: booking_orders booking_orders_order_number_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.booking_orders
+    ADD CONSTRAINT booking_orders_order_number_key UNIQUE (order_number);
+
+
+--
+-- Name: booking_orders booking_orders_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.booking_orders
+    ADD CONSTRAINT booking_orders_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: client_medical_profiles client_medical_profiles_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6143,6 +7878,22 @@ ALTER TABLE ONLY public.google_calendar_connections
 
 ALTER TABLE ONLY public.google_meet_events
     ADD CONSTRAINT google_meet_events_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: guest_appointment_prescription_shares guest_appointment_prescription_shares_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.guest_appointment_prescription_shares
+    ADD CONSTRAINT guest_appointment_prescription_shares_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: guest_appointment_prescription_shares guest_appointment_prescription_shares_unique_pair; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.guest_appointment_prescription_shares
+    ADD CONSTRAINT guest_appointment_prescription_shares_unique_pair UNIQUE (guest_appointment_id, source_guest_appointment_id);
 
 
 --
@@ -6218,6 +7969,22 @@ ALTER TABLE ONLY public.newsletter_subscribers
 
 
 --
+-- Name: payments payments_booking_order_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.payments
+    ADD CONSTRAINT payments_booking_order_id_key UNIQUE (booking_order_id);
+
+
+--
+-- Name: payments payments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.payments
+    ADD CONSTRAINT payments_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: professional_availability professional_availability_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6247,6 +8014,22 @@ ALTER TABLE ONLY public.professional_profiles
 
 ALTER TABLE ONLY public.professional_qualifications
     ADD CONSTRAINT professional_qualifications_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: professional_slot_reservations professional_slot_reservations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.professional_slot_reservations
+    ADD CONSTRAINT professional_slot_reservations_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: registration_email_otps registration_email_otps_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.registration_email_otps
+    ADD CONSTRAINT registration_email_otps_pkey PRIMARY KEY (id);
 
 
 --
@@ -6503,6 +8286,13 @@ CREATE INDEX mfa_factors_user_id_idx ON auth.mfa_factors USING btree (user_id);
 
 
 --
+-- Name: mfa_recovery_codes_set_id_idx; Type: INDEX; Schema: auth; Owner: -
+--
+
+CREATE INDEX mfa_recovery_codes_set_id_idx ON auth.mfa_recovery_codes USING btree (mfa_recovery_code_set_id);
+
+
+--
 -- Name: oauth_auth_pending_exp_idx; Type: INDEX; Schema: auth; Owner: -
 --
 
@@ -6633,6 +8423,97 @@ CREATE INDEX saml_relay_states_for_email_idx ON auth.saml_relay_states USING btr
 --
 
 CREATE INDEX saml_relay_states_sso_provider_id_idx ON auth.saml_relay_states USING btree (sso_provider_id);
+
+
+--
+-- Name: scim_tokens_expires_at_idx; Type: INDEX; Schema: auth; Owner: -
+--
+
+CREATE INDEX scim_tokens_expires_at_idx ON auth.scim_tokens USING btree (expires_at);
+
+
+--
+-- Name: scim_tokens_revoked_at_idx; Type: INDEX; Schema: auth; Owner: -
+--
+
+CREATE INDEX scim_tokens_revoked_at_idx ON auth.scim_tokens USING btree (revoked_at);
+
+
+--
+-- Name: scim_tokens_sso_provider_id_idx; Type: INDEX; Schema: auth; Owner: -
+--
+
+CREATE INDEX scim_tokens_sso_provider_id_idx ON auth.scim_tokens USING btree (sso_provider_id);
+
+
+--
+-- Name: scim_tokens_token_hash_key; Type: INDEX; Schema: auth; Owner: -
+--
+
+CREATE UNIQUE INDEX scim_tokens_token_hash_key ON auth.scim_tokens USING btree (token_hash);
+
+
+--
+-- Name: scim_users_created_at_idx; Type: INDEX; Schema: auth; Owner: -
+--
+
+CREATE INDEX scim_users_created_at_idx ON auth.scim_users USING btree (sso_provider_id, created_at, id) WHERE (deleted_at IS NULL);
+
+
+--
+-- Name: scim_users_deleted_at_idx; Type: INDEX; Schema: auth; Owner: -
+--
+
+CREATE INDEX scim_users_deleted_at_idx ON auth.scim_users USING btree (deleted_at);
+
+
+--
+-- Name: scim_users_external_id_key; Type: INDEX; Schema: auth; Owner: -
+--
+
+CREATE UNIQUE INDEX scim_users_external_id_key ON auth.scim_users USING btree (sso_provider_id, external_id) WHERE ((external_id IS NOT NULL) AND (deleted_at IS NULL));
+
+
+--
+-- Name: scim_users_id_idx; Type: INDEX; Schema: auth; Owner: -
+--
+
+CREATE INDEX scim_users_id_idx ON auth.scim_users USING btree (sso_provider_id, id) WHERE (deleted_at IS NULL);
+
+
+--
+-- Name: scim_users_sso_provider_id_idx; Type: INDEX; Schema: auth; Owner: -
+--
+
+CREATE INDEX scim_users_sso_provider_id_idx ON auth.scim_users USING btree (sso_provider_id);
+
+
+--
+-- Name: scim_users_updated_at_idx; Type: INDEX; Schema: auth; Owner: -
+--
+
+CREATE INDEX scim_users_updated_at_idx ON auth.scim_users USING btree (sso_provider_id, updated_at, id) WHERE (deleted_at IS NULL);
+
+
+--
+-- Name: scim_users_user_id_idx; Type: INDEX; Schema: auth; Owner: -
+--
+
+CREATE INDEX scim_users_user_id_idx ON auth.scim_users USING btree (user_id);
+
+
+--
+-- Name: scim_users_user_name_idx; Type: INDEX; Schema: auth; Owner: -
+--
+
+CREATE INDEX scim_users_user_name_idx ON auth.scim_users USING btree (sso_provider_id, user_name COLLATE "C", id) WHERE (deleted_at IS NULL);
+
+
+--
+-- Name: scim_users_user_name_key; Type: INDEX; Schema: auth; Owner: -
+--
+
+CREATE UNIQUE INDEX scim_users_user_name_key ON auth.scim_users USING btree (sso_provider_id, user_name) WHERE (deleted_at IS NULL);
 
 
 --
@@ -6790,6 +8671,20 @@ CREATE INDEX blog_posts_status_published_at_idx ON public.blog_posts USING btree
 
 
 --
+-- Name: guest_appointment_prescription_shares_guest_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX guest_appointment_prescription_shares_guest_idx ON public.guest_appointment_prescription_shares USING btree (guest_appointment_id);
+
+
+--
+-- Name: guest_appointment_prescription_shares_source_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX guest_appointment_prescription_shares_source_idx ON public.guest_appointment_prescription_shares USING btree (source_guest_appointment_id);
+
+
+--
 -- Name: idx_admin_notifications_created_at; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6804,10 +8699,59 @@ CREATE INDEX idx_admin_notifications_unread ON public.admin_notifications USING 
 
 
 --
+-- Name: idx_booking_orders_professional_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_booking_orders_professional_id ON public.booking_orders USING btree (professional_id);
+
+
+--
+-- Name: idx_booking_orders_status_expires; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_booking_orders_status_expires ON public.booking_orders USING btree (status, expires_at);
+
+
+--
+-- Name: idx_booking_orders_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_booking_orders_user_id ON public.booking_orders USING btree (user_id);
+
+
+--
 -- Name: idx_newsletter_campaigns_created_at; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX idx_newsletter_campaigns_created_at ON public.newsletter_campaigns USING btree (created_at DESC);
+
+
+--
+-- Name: idx_payments_client_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_payments_client_id ON public.payments USING btree (client_id);
+
+
+--
+-- Name: idx_payments_professional_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_payments_professional_id ON public.payments USING btree (professional_id);
+
+
+--
+-- Name: idx_slot_reservations_held_expires; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_slot_reservations_held_expires ON public.professional_slot_reservations USING btree (status, expires_at) WHERE (status = 'held'::text);
+
+
+--
+-- Name: idx_slot_reservations_professional_start; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_slot_reservations_professional_start ON public.professional_slot_reservations USING btree (professional_id, slot_start_at);
 
 
 --
@@ -6822,6 +8766,20 @@ CREATE UNIQUE INDEX newsletter_subscribers_email_lower_uidx ON public.newsletter
 --
 
 CREATE UNIQUE INDEX professional_availability_professional_day_unique ON public.professional_availability USING btree (professional_id, day_of_week);
+
+
+--
+-- Name: professional_slot_active_unique; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX professional_slot_active_unique ON public.professional_slot_reservations USING btree (professional_id, slot_start_at) WHERE (status = ANY (ARRAY['held'::text, 'confirmed'::text]));
+
+
+--
+-- Name: registration_email_otps_email_created_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX registration_email_otps_email_created_idx ON public.registration_email_otps USING btree (lower(TRIM(BOTH FROM email)), created_at DESC);
 
 
 --
@@ -6888,10 +8846,31 @@ CREATE INDEX idx_objects_bucket_id_name_lower ON storage.objects USING btree (bu
 
 
 --
+-- Name: idx_objects_current_version; Type: INDEX; Schema: storage; Owner: -
+--
+
+CREATE UNIQUE INDEX idx_objects_current_version ON storage.objects USING btree (bucket_id, name COLLATE "C") WHERE (archived_at IS NULL);
+
+
+--
+-- Name: idx_objects_null_version; Type: INDEX; Schema: storage; Owner: -
+--
+
+CREATE UNIQUE INDEX idx_objects_null_version ON storage.objects USING btree (bucket_id, name COLLATE "C") WHERE (NOT is_versioned);
+
+
+--
 -- Name: name_prefix_search; Type: INDEX; Schema: storage; Owner: -
 --
 
 CREATE INDEX name_prefix_search ON storage.objects USING btree (name text_pattern_ops);
+
+
+--
+-- Name: objects_bucket_id_name_version_key; Type: INDEX; Schema: storage; Owner: -
+--
+
+CREATE UNIQUE INDEX objects_bucket_id_name_version_key ON storage.objects USING btree (bucket_id, name COLLATE "C", version) NULLS NOT DISTINCT;
 
 
 --
@@ -6941,6 +8920,13 @@ CREATE TRIGGER trg_blog_comments_enforce_status_rules BEFORE INSERT OR UPDATE ON
 --
 
 CREATE TRIGGER trg_blog_posts_enforce_publish_rules BEFORE INSERT OR UPDATE ON public.blog_posts FOR EACH ROW EXECUTE FUNCTION public.blog_posts_enforce_publish_rules();
+
+
+--
+-- Name: guest_appointment_prescription_shares trg_enforce_prescription_share_limit; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_enforce_prescription_share_limit BEFORE INSERT ON public.guest_appointment_prescription_shares FOR EACH ROW EXECUTE FUNCTION public.enforce_prescription_share_limit();
 
 
 --
@@ -7018,6 +9004,30 @@ ALTER TABLE ONLY auth.mfa_factors
 
 
 --
+-- Name: mfa_recovery_code_sets mfa_recovery_code_sets_mfa_factor_id_fkey; Type: FK CONSTRAINT; Schema: auth; Owner: -
+--
+
+ALTER TABLE ONLY auth.mfa_recovery_code_sets
+    ADD CONSTRAINT mfa_recovery_code_sets_mfa_factor_id_fkey FOREIGN KEY (mfa_factor_id) REFERENCES auth.mfa_factors(id) ON DELETE CASCADE;
+
+
+--
+-- Name: mfa_recovery_code_sets mfa_recovery_code_sets_user_id_fkey; Type: FK CONSTRAINT; Schema: auth; Owner: -
+--
+
+ALTER TABLE ONLY auth.mfa_recovery_code_sets
+    ADD CONSTRAINT mfa_recovery_code_sets_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: mfa_recovery_codes mfa_recovery_codes_mfa_recovery_code_set_id_fkey; Type: FK CONSTRAINT; Schema: auth; Owner: -
+--
+
+ALTER TABLE ONLY auth.mfa_recovery_codes
+    ADD CONSTRAINT mfa_recovery_codes_mfa_recovery_code_set_id_fkey FOREIGN KEY (mfa_recovery_code_set_id) REFERENCES auth.mfa_recovery_code_sets(id) ON DELETE CASCADE;
+
+
+--
 -- Name: oauth_authorizations oauth_authorizations_client_id_fkey; Type: FK CONSTRAINT; Schema: auth; Owner: -
 --
 
@@ -7090,6 +9100,30 @@ ALTER TABLE ONLY auth.saml_relay_states
 
 
 --
+-- Name: scim_tokens scim_tokens_sso_provider_id_fkey; Type: FK CONSTRAINT; Schema: auth; Owner: -
+--
+
+ALTER TABLE ONLY auth.scim_tokens
+    ADD CONSTRAINT scim_tokens_sso_provider_id_fkey FOREIGN KEY (sso_provider_id) REFERENCES auth.sso_providers(id) ON DELETE CASCADE;
+
+
+--
+-- Name: scim_users scim_users_sso_provider_id_fkey; Type: FK CONSTRAINT; Schema: auth; Owner: -
+--
+
+ALTER TABLE ONLY auth.scim_users
+    ADD CONSTRAINT scim_users_sso_provider_id_fkey FOREIGN KEY (sso_provider_id) REFERENCES auth.sso_providers(id) ON DELETE CASCADE;
+
+
+--
+-- Name: scim_users scim_users_user_id_fkey; Type: FK CONSTRAINT; Schema: auth; Owner: -
+--
+
+ALTER TABLE ONLY auth.scim_users
+    ADD CONSTRAINT scim_users_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE SET NULL;
+
+
+--
 -- Name: sessions sessions_oauth_client_id_fkey; Type: FK CONSTRAINT; Schema: auth; Owner: -
 --
 
@@ -7135,6 +9169,14 @@ ALTER TABLE ONLY auth.webauthn_credentials
 
 ALTER TABLE ONLY public.admin_notifications
     ADD CONSTRAINT admin_notifications_actor_user_id_fkey FOREIGN KEY (actor_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: app_settings app_settings_updated_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.app_settings
+    ADD CONSTRAINT app_settings_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES auth.users(id) ON DELETE SET NULL;
 
 
 --
@@ -7234,6 +9276,38 @@ ALTER TABLE ONLY public.blog_posts
 
 
 --
+-- Name: booking_orders booking_orders_guest_appointment_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.booking_orders
+    ADD CONSTRAINT booking_orders_guest_appointment_id_fkey FOREIGN KEY (guest_appointment_id) REFERENCES public.guest_appointments(id) ON DELETE SET NULL;
+
+
+--
+-- Name: booking_orders booking_orders_professional_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.booking_orders
+    ADD CONSTRAINT booking_orders_professional_id_fkey FOREIGN KEY (professional_id) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: booking_orders booking_orders_slot_reservation_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.booking_orders
+    ADD CONSTRAINT booking_orders_slot_reservation_id_fkey FOREIGN KEY (slot_reservation_id) REFERENCES public.professional_slot_reservations(id) ON DELETE SET NULL;
+
+
+--
+-- Name: booking_orders booking_orders_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.booking_orders
+    ADD CONSTRAINT booking_orders_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
 -- Name: client_medical_profiles client_medical_profiles_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -7258,11 +9332,43 @@ ALTER TABLE ONLY public.google_meet_events
 
 
 --
+-- Name: guest_appointment_prescription_shares guest_appointment_prescription_shares_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.guest_appointment_prescription_shares
+    ADD CONSTRAINT guest_appointment_prescription_shares_created_by_fkey FOREIGN KEY (created_by) REFERENCES auth.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: guest_appointment_prescription_shares guest_appointment_prescription_shares_guest_appointment_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.guest_appointment_prescription_shares
+    ADD CONSTRAINT guest_appointment_prescription_shares_guest_appointment_id_fkey FOREIGN KEY (guest_appointment_id) REFERENCES public.guest_appointments(id) ON DELETE CASCADE;
+
+
+--
+-- Name: guest_appointment_prescription_shares guest_appointment_prescription_source_guest_appointment_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.guest_appointment_prescription_shares
+    ADD CONSTRAINT guest_appointment_prescription_source_guest_appointment_id_fkey FOREIGN KEY (source_guest_appointment_id) REFERENCES public.guest_appointments(id) ON DELETE CASCADE;
+
+
+--
 -- Name: guest_appointments guest_appointments_professional_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.guest_appointments
     ADD CONSTRAINT guest_appointments_professional_id_fkey FOREIGN KEY (professional_id) REFERENCES public.users(id);
+
+
+--
+-- Name: guest_appointments guest_appointments_slot_reservation_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.guest_appointments
+    ADD CONSTRAINT guest_appointments_slot_reservation_id_fkey FOREIGN KEY (slot_reservation_id) REFERENCES public.professional_slot_reservations(id) ON DELETE SET NULL;
 
 
 --
@@ -7306,6 +9412,38 @@ ALTER TABLE ONLY public.newsletter_campaigns
 
 
 --
+-- Name: payments payments_booking_order_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.payments
+    ADD CONSTRAINT payments_booking_order_id_fkey FOREIGN KEY (booking_order_id) REFERENCES public.booking_orders(id) ON DELETE CASCADE;
+
+
+--
+-- Name: payments payments_client_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.payments
+    ADD CONSTRAINT payments_client_id_fkey FOREIGN KEY (client_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: payments payments_guest_appointment_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.payments
+    ADD CONSTRAINT payments_guest_appointment_id_fkey FOREIGN KEY (guest_appointment_id) REFERENCES public.guest_appointments(id) ON DELETE SET NULL;
+
+
+--
+-- Name: payments payments_professional_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.payments
+    ADD CONSTRAINT payments_professional_id_fkey FOREIGN KEY (professional_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
 -- Name: professional_availability professional_availability_professional_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -7327,6 +9465,38 @@ ALTER TABLE ONLY public.professional_profiles
 
 ALTER TABLE ONLY public.professional_qualifications
     ADD CONSTRAINT professional_qualifications_professional_id_fkey FOREIGN KEY (professional_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: professional_slot_reservations professional_slot_reservations_booking_order_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.professional_slot_reservations
+    ADD CONSTRAINT professional_slot_reservations_booking_order_id_fkey FOREIGN KEY (booking_order_id) REFERENCES public.booking_orders(id) ON DELETE SET NULL;
+
+
+--
+-- Name: professional_slot_reservations professional_slot_reservations_guest_appointment_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.professional_slot_reservations
+    ADD CONSTRAINT professional_slot_reservations_guest_appointment_id_fkey FOREIGN KEY (guest_appointment_id) REFERENCES public.guest_appointments(id) ON DELETE SET NULL;
+
+
+--
+-- Name: professional_slot_reservations professional_slot_reservations_held_by_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.professional_slot_reservations
+    ADD CONSTRAINT professional_slot_reservations_held_by_user_id_fkey FOREIGN KEY (held_by_user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: professional_slot_reservations professional_slot_reservations_professional_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.professional_slot_reservations
+    ADD CONSTRAINT professional_slot_reservations_professional_id_fkey FOREIGN KEY (professional_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
 
 --
@@ -7622,6 +9792,15 @@ CREATE POLICY "Admins can update notifications" ON public.admin_notifications FO
 
 
 --
+-- Name: app_settings Admins insert app settings; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "Admins insert app settings" ON public.app_settings FOR INSERT TO authenticated WITH CHECK ((( SELECT users.role
+   FROM public.users
+  WHERE (users.id = auth.uid())) = 'admin'::text));
+
+
+--
 -- Name: blog_comments Admins manage all blog comments; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -7633,10 +9812,43 @@ CREATE POLICY "Admins manage all blog comments" ON public.blog_comments TO authe
 
 
 --
+-- Name: booking_orders Admins manage all booking orders; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "Admins manage all booking orders" ON public.booking_orders TO authenticated USING ((( SELECT users.role
+   FROM public.users
+  WHERE (users.id = auth.uid())) = 'admin'::text)) WITH CHECK ((( SELECT users.role
+   FROM public.users
+  WHERE (users.id = auth.uid())) = 'admin'::text));
+
+
+--
 -- Name: newsletter_campaigns Admins manage all newsletter campaigns; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY "Admins manage all newsletter campaigns" ON public.newsletter_campaigns TO authenticated USING ((( SELECT users.role
+   FROM public.users
+  WHERE (users.id = auth.uid())) = 'admin'::text)) WITH CHECK ((( SELECT users.role
+   FROM public.users
+  WHERE (users.id = auth.uid())) = 'admin'::text));
+
+
+--
+-- Name: payments Admins manage all payments; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "Admins manage all payments" ON public.payments TO authenticated USING ((( SELECT users.role
+   FROM public.users
+  WHERE (users.id = auth.uid())) = 'admin'::text)) WITH CHECK ((( SELECT users.role
+   FROM public.users
+  WHERE (users.id = auth.uid())) = 'admin'::text));
+
+
+--
+-- Name: professional_slot_reservations Admins manage all slot reservations; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "Admins manage all slot reservations" ON public.professional_slot_reservations TO authenticated USING ((( SELECT users.role
    FROM public.users
   WHERE (users.id = auth.uid())) = 'admin'::text)) WITH CHECK ((( SELECT users.role
    FROM public.users
@@ -7666,6 +9878,15 @@ CREATE POLICY "Admins manage blog posts" ON public.blog_posts TO authenticated U
 
 
 --
+-- Name: app_settings Admins read app settings; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "Admins read app settings" ON public.app_settings FOR SELECT TO authenticated USING ((( SELECT users.role
+   FROM public.users
+  WHERE (users.id = auth.uid())) = 'admin'::text));
+
+
+--
 -- Name: google_calendar_connections Admins store own Google calendar tokens; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -7674,6 +9895,17 @@ CREATE POLICY "Admins store own Google calendar tokens" ON public.google_calenda
   WHERE (users.id = auth.uid())) = 'admin'::text))) WITH CHECK (((auth.uid() = user_id) AND (( SELECT users.role
    FROM public.users
   WHERE (users.id = auth.uid())) = 'admin'::text)));
+
+
+--
+-- Name: app_settings Admins update app settings; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "Admins update app settings" ON public.app_settings FOR UPDATE TO authenticated USING ((( SELECT users.role
+   FROM public.users
+  WHERE (users.id = auth.uid())) = 'admin'::text)) WITH CHECK ((( SELECT users.role
+   FROM public.users
+  WHERE (users.id = auth.uid())) = 'admin'::text));
 
 
 --
@@ -7793,6 +10025,27 @@ CREATE POLICY "Engagement users manage own likes" ON public.blog_post_likes TO a
 
 
 --
+-- Name: booking_orders Patients insert own booking orders; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "Patients insert own booking orders" ON public.booking_orders FOR INSERT TO authenticated WITH CHECK ((user_id = auth.uid()));
+
+
+--
+-- Name: booking_orders Patients read own booking orders; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "Patients read own booking orders" ON public.booking_orders FOR SELECT TO authenticated USING ((user_id = auth.uid()));
+
+
+--
+-- Name: payments Patients read own payments; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "Patients read own payments" ON public.payments FOR SELECT TO authenticated USING ((client_id = auth.uid()));
+
+
+--
 -- Name: professional_availability Professionals can manage own availability; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -7814,10 +10067,31 @@ CREATE POLICY "Professionals can manage own qualifications" ON public.profession
 
 
 --
+-- Name: booking_orders Professionals read confirmed booking orders; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "Professionals read confirmed booking orders" ON public.booking_orders FOR SELECT TO authenticated USING (((professional_id = auth.uid()) AND (status = 'confirmed'::text)));
+
+
+--
 -- Name: guest_appointments Professionals read guest bookings assigned to them; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY "Professionals read guest bookings assigned to them" ON public.guest_appointments FOR SELECT TO authenticated USING (((professional_id IS NOT NULL) AND (professional_id = auth.uid())));
+
+
+--
+-- Name: professional_slot_reservations Professionals read own calendar reservations; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "Professionals read own calendar reservations" ON public.professional_slot_reservations FOR SELECT TO authenticated USING ((professional_id = auth.uid()));
+
+
+--
+-- Name: payments Professionals read own payments; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "Professionals read own payments" ON public.payments FOR SELECT TO authenticated USING ((professional_id = auth.uid()));
 
 
 --
@@ -7853,6 +10127,13 @@ CREATE POLICY "Public qualifications are viewable by everyone" ON public.profess
 --
 
 CREATE POLICY "Public read active blog categories" ON public.blog_categories FOR SELECT TO authenticated, anon USING ((is_active = true));
+
+
+--
+-- Name: professional_slot_reservations Public read active slot reservations; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "Public read active slot reservations" ON public.professional_slot_reservations FOR SELECT TO authenticated, anon USING ((status = ANY (ARRAY['held'::text, 'confirmed'::text])));
 
 
 --
@@ -7971,6 +10252,13 @@ CREATE POLICY "Users read own pending comments" ON public.blog_comments FOR SELE
 
 
 --
+-- Name: professional_slot_reservations Users read own slot reservations; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "Users read own slot reservations" ON public.professional_slot_reservations FOR SELECT TO authenticated USING ((held_by_user_id = auth.uid()));
+
+
+--
 -- Name: blog_comments Users update own comments; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -7982,6 +10270,12 @@ CREATE POLICY "Users update own comments" ON public.blog_comments FOR UPDATE TO 
 --
 
 ALTER TABLE public.admin_notifications ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: app_settings; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.app_settings ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: appointments; Type: ROW SECURITY; Schema: public; Owner: -
@@ -8020,6 +10314,12 @@ ALTER TABLE public.blog_post_views ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.blog_posts ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: booking_orders; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.booking_orders ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: client_medical_profiles; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -8042,6 +10342,12 @@ ALTER TABLE public.google_calendar_connections ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.google_meet_events ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: guest_appointment_prescription_shares; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.guest_appointment_prescription_shares ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: guest_appointments guest_appointments_insert_all; Type: POLICY; Schema: public; Owner: -
@@ -8093,6 +10399,12 @@ ALTER TABLE public.newsletter_rate_limits ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.newsletter_subscribers ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: payments; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.payments ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: professional_availability; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -8109,6 +10421,18 @@ ALTER TABLE public.professional_profiles ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.professional_qualifications ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: professional_slot_reservations; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.professional_slot_reservations ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: registration_email_otps; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.registration_email_otps ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: messages; Type: ROW SECURITY; Schema: realtime; Owner: -
@@ -8354,5 +10678,5 @@ CREATE EVENT TRIGGER pgrst_drop_watch ON sql_drop
 -- PostgreSQL database dump complete
 --
 
-\unrestrict h3fEmHwePOp5LbD0HqScvBPwttuduqt6kkcEGci0Jtpn55uPfGHl5F7UeEhnABW
+\unrestrict w6zYmcIUmMmKhJgzpDiptslCLUGP3o5cYSFIKH3mMH00caSidjYayX2iUMbZ3CX
 
