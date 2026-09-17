@@ -56,7 +56,7 @@ export function CtaSection() {
               href="/book-consultation"
               className="w-max px-6 py-3 bg-white text-[#2265b8] rounded-lg text-sm font-bold hover:bg-gray-50 transition-colors"
             >
-              Book Now ↗
+              Book Now
             </Link>
           </div>
         </div>

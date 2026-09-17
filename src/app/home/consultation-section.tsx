@@ -81,7 +81,7 @@ export function ConsultationSection() {
                 href="/how-it-works"
                 className="inline-flex items-center justify-center gap-2 bg-[#1769d8] text-white rounded-lg px-6 py-3 text-sm font-semibold shadow-lg shadow-[#1769d8]/20 hover:bg-[#1556b8] transition-colors"
               >
-                How It Works ↗
+                How It Works
               </Link>
             </div>
           </div>
