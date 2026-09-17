@@ -37,6 +37,7 @@ export default function Header({ className }: HeaderProps) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [user, setUser] = useState<any>(null);
+  const [role, setRole] = useState<string | null>(null);
   const [isPending, setIsPending] = useState(true);
   const router = useRouter();
   const pathname = usePathname();
@@ -63,6 +64,7 @@ export default function Header({ className }: HeaderProps) {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null);
+      if (!session?.user) setRole(null);
       setIsPending(false);
     });
 
@@ -96,6 +98,40 @@ export default function Header({ className }: HeaderProps) {
     };
   }, [mounted, pathname]);
 
+  // Resolve the user's role (admins route straight to the admin panel).
+  useEffect(() => {
+    if (!user?.id) {
+      setRole(null);
+      return;
+    }
+
+    // Prefer role already present on the auth metadata to avoid a DB round-trip.
+    const metaRole = user.user_metadata?.role || user.app_metadata?.role;
+    if (metaRole) {
+      setRole(metaRole);
+      return;
+    }
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data } = await supabase
+          .from("users")
+          .select("role")
+          .eq("id", user.id)
+          .single();
+        if (!cancelled) setRole(data?.role ?? "client");
+      } catch (error) {
+        console.error("Failed to fetch user role:", error);
+        if (!cancelled) setRole("client");
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
+
   if (pathname?.startsWith("/application/enter")) {
     return null;
   }
@@ -106,7 +142,7 @@ export default function Header({ className }: HeaderProps) {
   };
 
   const handleDashboardClick = () => {
-    router.push("/dashboard");
+    router.push(role === "admin" ? "/application/enter" : "/dashboard");
     setIsMobileMenuOpen(false);
   };
 
