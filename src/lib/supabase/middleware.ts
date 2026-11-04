@@ -105,6 +105,7 @@ export async function updateSession(request: NextRequest) {
         !request.nextUrl.pathname.startsWith('/consultants') &&
         !request.nextUrl.pathname.startsWith('/book-consultation') &&
         !request.nextUrl.pathname.startsWith('/application/enter') &&
+        !request.nextUrl.pathname.startsWith('/docs') &&
         request.nextUrl.pathname !== '/' &&
         !isBookConsultationSuccessRoute
     ) {

@@ -15,12 +15,14 @@ const platformLinks = [
   { label: "Services", href: "/services" },
   { label: "Consultants", href: "/consultants" },
   { label: "Specialists", href: "/specialists" },
+  { label: "Documentation", href: "/docs" },
   { label: "Support", href: "/support" },
 ];
 
 const companyLinks = [
   { label: "About", href: "/about" },
   { label: "How It Works", href: "/how-it-works" },
+  { label: "Validation Hub", href: "/docs" },
   { label: "Contact", href: "/contact" },
 ];
 
@@ -137,7 +139,7 @@ export default function Footer({ className }: FooterProps) {
         {/* Bottom bar */}
         <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-[#e1e8f2] pt-6 text-center sm:flex-row sm:text-left">
           <p className="text-sm text-[#8390a0]">
-            © {new Date().getFullYear()} Protealth. All rights reserved.
+            Â© {new Date().getFullYear()} Protealth. All rights reserved.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
             {legalLinks.map((l) => (

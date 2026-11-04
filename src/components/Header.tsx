@@ -258,6 +258,9 @@ export default function Header({ className }: HeaderProps) {
           <Link href="/blog" className={desktopNavClass(pathname?.startsWith("/blog") ?? false)}>
             Blog
           </Link>
+          <Link href="/docs" className={desktopNavClass(pathname?.startsWith("/docs") ?? false)}>
+            Docs
+          </Link>
           <Link href="/support" className={desktopNavClass(pathname?.startsWith("/support") ?? false)}>
             Support
           </Link>
@@ -313,6 +316,13 @@ export default function Header({ className }: HeaderProps) {
               onClick={() => setIsMobileMenuOpen(false)}
             >
               Blog
+            </Link>
+            <Link
+              href="/docs"
+              className={mobileNavClass(pathname?.startsWith("/docs") ?? false)}
+              onClick={() => setIsMobileMenuOpen(false)}
+            >
+              Docs
             </Link>
             <Link
               href="/support"
