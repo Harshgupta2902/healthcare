@@ -1,3 +1,5 @@
+import { sanitizeRichHtml } from "@/lib/sanitize-rich-html";
+
 /**
  * Builds HTML for prescription PDF — letterhead + DB prescription body + footer.
  *
@@ -358,7 +360,7 @@ export function buildPrescriptionPdfDocumentHtml(input: PrescriptionPdfLayoutInp
   </div>
   <div class="rx-main">
     <div class="rx-symbol">℞</div>
-    <div class="rx-body">${input.prescriptionHtml}</div>
+    <div class="rx-body">${sanitizeRichHtml(input.prescriptionHtml)}</div>
   </div>
   <div class="rx-sign">
     <div class="rx-sign-line"></div>

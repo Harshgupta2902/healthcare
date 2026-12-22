@@ -321,7 +321,7 @@ function NewProfessionalAccountForm({
       <DialogHeader>
         <DialogTitle>Add New Professional</DialogTitle>
         <DialogDescription>
-          Registers a login account with the email and password you set, and emails those credentials to the professional.
+          Registers a login account with the email and password you set. The professional is emailed a set-password link (password is never sent in email).
         </DialogDescription>
       </DialogHeader>
       <Form {...form}>
@@ -390,8 +390,8 @@ function NewProfessionalAccountForm({
           </div>
           <ProfessionalProfileFields form={form} />
           <p className="rounded-xl bg-lp-surface-container-low/60 px-3 py-2 text-xs text-lp-on-surface-variant">
-            This email and password are emailed to the professional so they can log in. They should change the
-            password after their first login.
+            The professional receives an email with their login address and instructions to set a password via
+            Forgot password. The password you enter here is not emailed.
           </p>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="rounded-xl">

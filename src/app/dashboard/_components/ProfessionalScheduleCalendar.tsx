@@ -50,6 +50,7 @@ import { formatBookingDateLabel, formatBookingTimeLabel } from "@/lib/booking-di
 import { getSharedPrescriptionsForGuestAppointment } from "@/features/prescription-sharing/actions";
 import type { SharedPrescriptionItem } from "@/features/prescription-sharing/types";
 import type { ProfessionalGuestBooking } from "@/features/professional/actions";
+import { sanitizeRichHtml } from "@/lib/sanitize-rich-html";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 import "./professional-schedule-calendar.css";
 
@@ -774,7 +775,9 @@ function MeetingDetailsDialog({
                 </div>
                 <div
                   className="prose prose-sm max-w-none text-lp-on-surface"
-                  dangerouslySetInnerHTML={{ __html: activePrescription.prescriptionHtml }}
+                  dangerouslySetInnerHTML={{
+                    __html: sanitizeRichHtml(activePrescription.prescriptionHtml || ""),
+                  }}
                 />
               </div>
             ) : null}

@@ -1,4 +1,7 @@
-const BLOCKED_TAGS = /<\/?(?:script|iframe|object|embed|form|input|button|meta|link|base|style)[^>]*>/gi
+import { sanitizeRichHtml } from '@/lib/sanitize-rich-html'
+
+const BLOCKED_TAGS =
+  /<\/?(?:script|iframe|object|embed|form|input|button|meta|link|base|style|svg|math)[^>]*>/gi
 const EVENT_HANDLERS = /\s(on\w+|javascript:)[^>]*/gi
 
 /** True when text (not HTML) looks like Markdown syntax. */
@@ -92,7 +95,10 @@ export function prepareBlogContentForRender(content: string): PreparedBlogConten
 /** Strip dangerous markup before storing or rendering legacy HTML blog content. */
 export function sanitizeBlogHtml(html: string): string {
   if (!html?.trim()) return ''
-  return html
+  // Primary path: shared multi-pass sanitizer
+  const primary = sanitizeRichHtml(html)
+  // Extra pass for legacy patterns
+  return primary
     .replace(BLOCKED_TAGS, '')
     .replace(EVENT_HANDLERS, '')
     .replace(/<!--[\s\S]*?-->/g, '')
