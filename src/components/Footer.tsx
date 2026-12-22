@@ -15,12 +15,14 @@ const platformLinks = [
   { label: "Services", href: "/services" },
   { label: "Consultants", href: "/consultants" },
   { label: "Specialists", href: "/specialists" },
+  { label: "For Providers", href: "/provider" },
   { label: "Support", href: "/support" },
 ];
 
 const companyLinks = [
   { label: "About", href: "/about" },
   { label: "How It Works", href: "/how-it-works" },
+  { label: "For Clinics", href: "/provider/clinics" },
   { label: "Contact", href: "/contact" },
 ];
 

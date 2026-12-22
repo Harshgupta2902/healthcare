@@ -17,6 +17,7 @@ const PUBLIC_PREFIXES = [
     '/services',
     '/specialists',
     '/accessibility',
+    '/provider',
     '/~offline',
 ] as const
 
