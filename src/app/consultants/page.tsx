@@ -16,9 +16,10 @@ export const metadata: Metadata = buildPageMetadata({
 });
 
 export default async function ConsultantsPage({ searchParams }: PageProps) {
-    const { q, specialty } = await searchParams;
+    const { q } = await searchParams;
 
-    const searchResult = await searchProfessionals(specialty === "all" ? "" : specialty);
+    // Load full directory; specialty / fee / experience multi-select runs client-side
+    const searchResult = await searchProfessionals("");
     const professionals = searchResult.success ? searchResult.data : [];
 
     // Filter by name server-side if query exists

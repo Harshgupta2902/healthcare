@@ -25,7 +25,6 @@ interface ConsultantsContentProps {
 type ViewMode = "grid" | "list";
 
 const FEE_BUCKETS = [
-  { id: "all", label: "Any fee", min: 0, max: Infinity },
   { id: "0-499", label: "₹0 — ₹499", min: 0, max: 499 },
   { id: "500-999", label: "₹500 — ₹999", min: 500, max: 999 },
   { id: "1000-1499", label: "₹1000 — ₹1499", min: 1000, max: 1499 },
@@ -33,12 +32,26 @@ const FEE_BUCKETS = [
 ] as const;
 
 const EXP_BUCKETS = [
-  { id: "all", label: "Any experience", min: 0, max: Infinity },
   { id: "0-5", label: "0 – 5 years", min: 0, max: 5 },
   { id: "5-10", label: "5 – 10 years", min: 5, max: 10 },
   { id: "10-15", label: "10 – 15 years", min: 10, max: 15 },
   { id: "15+", label: "15+ years", min: 15, max: Infinity },
 ] as const;
+
+type FeeBucketId = (typeof FEE_BUCKETS)[number]["id"];
+type ExpBucketId = (typeof EXP_BUCKETS)[number]["id"];
+
+function parseSpecialtyParam(raw: string | null): string[] {
+  if (!raw || raw === "all") return [];
+  return raw
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function toggleInList<T extends string>(list: T[], value: T): T[] {
+  return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
+}
 
 export default function ConsultantsContent({ initialProfessionals }: ConsultantsContentProps) {
   const router = useRouter();
@@ -46,11 +59,13 @@ export default function ConsultantsContent({ initialProfessionals }: Consultants
 
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [feeBucket, setFeeBucket] = useState<(typeof FEE_BUCKETS)[number]["id"]>("all");
-  const [expBucket, setExpBucket] = useState<(typeof EXP_BUCKETS)[number]["id"]>("all");
+  const [selectedFees, setSelectedFees] = useState<FeeBucketId[]>([]);
+  const [selectedExps, setSelectedExps] = useState<ExpBucketId[]>([]);
+  const [selectedSpecialties, setSelectedSpecialties] = useState<string[]>(() =>
+    parseSpecialtyParam(searchParams.get("specialty")),
+  );
   const [localQuery, setLocalQuery] = useState(searchParams.get("q") || "");
 
-  const currentSpecialty = searchParams.get("specialty") || "all";
   const currentCity = searchParams.get("city") || "all";
 
   const updateQuery = (updates: Record<string, string | null>) => {
@@ -61,6 +76,12 @@ export default function ConsultantsContent({ initialProfessionals }: Consultants
     });
     const qs = params.toString();
     router.push(qs ? `?${qs}` : "/consultants", { scroll: false });
+  };
+
+  const toggleSpecialty = (name: string) => {
+    const next = toggleInList(selectedSpecialties, name);
+    setSelectedSpecialties(next);
+    updateQuery({ specialty: next.length ? next.join(",") : null });
   };
 
   const cities = useMemo(() => {
@@ -79,24 +100,28 @@ export default function ConsultantsContent({ initialProfessionals }: Consultants
   }, [initialProfessionals]);
 
   const filteredProfessionals = useMemo(() => {
-    const fee = FEE_BUCKETS.find((b) => b.id === feeBucket) ?? FEE_BUCKETS[0];
-    const exp = EXP_BUCKETS.find((b) => b.id === expBucket) ?? EXP_BUCKETS[0];
     const q = localQuery.trim().toLowerCase();
+    const specialtySet = new Set(selectedSpecialties.map((s) => s.toLowerCase()));
+    const feeBuckets = FEE_BUCKETS.filter((b) => selectedFees.includes(b.id));
+    const expBuckets = EXP_BUCKETS.filter((b) => selectedExps.includes(b.id));
 
     return initialProfessionals.filter((p) => {
       const matchesCity = currentCity === "all" || p.city === currentCity;
+      const spec = (p.specialization || "").toLowerCase();
       const matchesSpecialty =
-        currentSpecialty === "all" ||
-        (p.specialization || "").toLowerCase().includes(currentSpecialty.toLowerCase());
+        specialtySet.size === 0 ||
+        [...specialtySet].some((s) => spec === s || spec.includes(s));
       const feeRupee = (p.consultationFee || 0) / 100;
       const years = p.yearsOfExperience ?? 0;
-      const matchesFee = feeRupee >= fee.min && feeRupee <= fee.max;
-      const matchesExp = years >= exp.min && years <= exp.max;
+      const matchesFee =
+        feeBuckets.length === 0 || feeBuckets.some((b) => feeRupee >= b.min && feeRupee <= b.max);
+      const matchesExp =
+        expBuckets.length === 0 || expBuckets.some((b) => years >= b.min && years <= b.max);
       const hay = `${p.displayName ?? ""} ${p.name ?? ""} ${p.specialization ?? ""} ${p.qualificationSummary ?? ""}`.toLowerCase();
       const matchesQ = !q || hay.includes(q);
       return matchesCity && matchesSpecialty && matchesFee && matchesExp && matchesQ;
     });
-  }, [initialProfessionals, currentCity, currentSpecialty, feeBucket, expBucket, localQuery]);
+  }, [initialProfessionals, currentCity, selectedSpecialties, selectedFees, selectedExps, localQuery]);
 
   const locationLabel =
     currentCity === "all" ? "your area" : currentCity;
@@ -211,33 +236,29 @@ export default function ConsultantsContent({ initialProfessionals }: Consultants
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
           <aside
             className={cn(
-              "space-y-6 rounded-2xl border border-lp-outline-variant/30 bg-white p-5 shadow-sm",
+              "space-y-4 rounded-2xl border border-lp-outline-variant/30 bg-white p-4 shadow-sm lg:sticky lg:top-24 lg:max-h-[calc(100dvh-6.5rem)] lg:self-start lg:overflow-y-auto",
               filtersOpen ? "block" : "hidden lg:block",
             )}
           >
             <FilterGroup title="Specialization">
-              <FilterChip
-                active={currentSpecialty === "all"}
-                onClick={() => updateQuery({ specialty: "all" })}
-                label="All"
-              />
               {specialtyCounts.map(([name, count]) => (
-                <FilterChip
+                <FilterCheckbox
                   key={name}
-                  active={currentSpecialty.toLowerCase() === name.toLowerCase()}
-                  onClick={() => updateQuery({ specialty: name })}
-                  label={`${name} (${count})`}
+                  checked={selectedSpecialties.some((s) => s.toLowerCase() === name.toLowerCase())}
+                  onChange={() => toggleSpecialty(name)}
+                  label={name}
+                  count={count}
                 />
               ))}
               {specialtyCounts.length === 0 &&
                 SPECIALTIES.slice(0, 8).map((s) => (
-                  <FilterChip
+                  <FilterCheckbox
                     key={s}
-                    active={currentSpecialty === s}
-                    onClick={() => updateQuery({ specialty: s })}
+                    checked={selectedSpecialties.includes(s)}
+                    onChange={() => toggleSpecialty(s)}
                     label={specialtyLabel(s)}
                   />
                 ))}
@@ -245,21 +266,21 @@ export default function ConsultantsContent({ initialProfessionals }: Consultants
 
             <FilterGroup title="Experience">
               {EXP_BUCKETS.map((b) => (
-                <FilterChip
+                <FilterCheckbox
                   key={b.id}
-                  active={expBucket === b.id}
-                  onClick={() => setExpBucket(b.id)}
+                  checked={selectedExps.includes(b.id)}
+                  onChange={() => setSelectedExps((prev) => toggleInList(prev, b.id))}
                   label={b.label}
                 />
               ))}
             </FilterGroup>
 
-            <FilterGroup title="Fee range">
+            <FilterGroup title="Fee Range">
               {FEE_BUCKETS.map((b) => (
-                <FilterChip
+                <FilterCheckbox
                   key={b.id}
-                  active={feeBucket === b.id}
-                  onClick={() => setFeeBucket(b.id)}
+                  checked={selectedFees.includes(b.id)}
+                  onChange={() => setSelectedFees((prev) => toggleInList(prev, b.id))}
                   label={b.label}
                 />
               ))}
@@ -295,9 +316,10 @@ export default function ConsultantsContent({ initialProfessionals }: Consultants
                     variant="ghost"
                     onClick={() => {
                       setLocalQuery("");
-                      setFeeBucket("all");
-                      setExpBucket("all");
-                      updateQuery({ q: null, specialty: "all", city: "all" });
+                      setSelectedFees([]);
+                      setSelectedExps([]);
+                      setSelectedSpecialties([]);
+                      updateQuery({ q: null, specialty: null, city: "all" });
                     }}
                   >
                     Reset filters
@@ -315,34 +337,36 @@ export default function ConsultantsContent({ initialProfessionals }: Consultants
 function FilterGroup({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
-      <h3 className="mb-3 font-heading text-sm font-bold text-lp-on-surface">{title}</h3>
-      <div className="flex flex-col gap-1.5">{children}</div>
+      <h3 className="mb-1.5 font-heading text-[13px] font-bold text-lp-on-surface">{title}</h3>
+      <div className="flex flex-col">{children}</div>
     </div>
   );
 }
 
-function FilterChip({
-  active,
-  onClick,
+function FilterCheckbox({
+  checked,
+  onChange,
   label,
+  count,
 }: {
-  active: boolean;
-  onClick: () => void;
+  checked: boolean;
+  onChange: () => void;
   label: string;
+  count?: number;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        "rounded-xl px-3 py-2 text-left text-sm transition",
-        active
-          ? "bg-lp-brand/10 font-semibold text-lp-brand"
-          : "text-lp-on-surface-variant hover:bg-lp-surface-container",
-      )}
-    >
-      {label}
-    </button>
+    <label className="flex cursor-pointer items-center gap-2 py-1 text-[13px] leading-tight text-lp-on-surface transition hover:text-lp-brand">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={onChange}
+        className="size-3.5 shrink-0 rounded-[3px] border border-lp-outline-variant/70 text-lp-brand accent-lp-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-lp-brand"
+      />
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {typeof count === "number" ? (
+        <span className="shrink-0 tabular-nums text-lp-on-surface-variant">({count})</span>
+      ) : null}
+    </label>
   );
 }
 
