@@ -35,6 +35,11 @@ yarn-error.log*
 .env*
 !.env.example
 
+# Database dumps (may contain password hashes / PHI — never commit)
+backup.sql
+*.dump
+/backups/
+
 # vercel
 .vercel
 
