@@ -1229,6 +1229,23 @@ export async function searchProfessionals(specialty?: string, city?: string) {
         return { success: false as const, error: error.message, data: [] }
     }
 
+    const ids = (data || []).map((p: any) => p.user_id as string).filter(Boolean)
+    const degreeByUser = new Map<string, string[]>()
+    if (ids.length > 0) {
+        const { data: quals } = await supabase
+            .from('professional_qualifications')
+            .select('professional_id, degree')
+            .in('professional_id', ids)
+        for (const row of quals || []) {
+            const pid = row.professional_id as string
+            const degree = (row.degree as string | null)?.trim()
+            if (!degree) continue
+            const list = degreeByUser.get(pid) ?? []
+            if (!list.includes(degree)) list.push(degree)
+            degreeByUser.set(pid, list)
+        }
+    }
+
     return {
         success: true as const,
         data: (data || []).map((p: any) => ({
@@ -1243,6 +1260,7 @@ export async function searchProfessionals(specialty?: string, city?: string) {
             isVerified: p.is_verified,
             city: p.city,
             profilePhotoUrl: p.users?.image || null,
+            qualificationSummary: (degreeByUser.get(p.user_id) ?? []).slice(0, 3).join(', '),
         })),
     }
 }
