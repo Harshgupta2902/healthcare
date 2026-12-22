@@ -132,9 +132,12 @@ export async function getBlogPostsAdmin(
     .order('updated_at', { ascending: false })
     .range(from, to)
 
-  if (search?.trim()) {
-    const term = search.trim()
-    query = query.or(`title.ilike.%${term}%,slug.ilike.%${term}%`)
+  {
+    const { ilikeContainsPattern } = await import('@/lib/postgrest-search')
+    const term = ilikeContainsPattern(search)
+    if (term) {
+      query = query.or(`title.ilike.${term},slug.ilike.${term}`)
+    }
   }
   if (status && status !== 'all') query = query.eq('status', status)
   if (categoryId && categoryId !== 'all') query = query.eq('category_id', categoryId)
