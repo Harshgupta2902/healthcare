@@ -12,7 +12,7 @@ import { formatProfessionalDisplayName } from "@/lib/professional-name-title";
 import { fetchBookingSettings } from "@/features/booking-slots/actions";
 import { verifySlotHoldForBooking } from "@/features/booking-slots/actions";
 import { meetingEndTimeFromStart } from "@/lib/booking/slots";
-import { PAYMENT_PROVIDER, getPublicRazorpayKeyId } from "./lib/constants";
+import { PAYMENT_PROVIDER, getPublicRazorpayKeyId, isMockPaymentAllowed } from "./lib/constants";
 import { generateOrderNumber } from "./lib/order-number";
 import { buildCheckoutHref } from "./lib/order-ref";
 import { getPaymentProvider } from "./lib/payment-providers";
@@ -466,6 +466,10 @@ export async function cancelBookingOrder(input: unknown) {
 }
 
 export async function processMockPayment(input: unknown) {
+  if (!isMockPaymentAllowed()) {
+    return { error: "Mock payments are disabled. Use Razorpay checkout." };
+  }
+
   const parsed = mockPaymentOutcomeSchema.safeParse(input);
   if (!parsed.success) return { error: zodFirstError(parsed.error) };
 
