@@ -1,6 +1,8 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
@@ -8,31 +10,45 @@ import {
   IndianRupee,
   MapPin,
   ShieldCheck,
-  Star,
+  Video,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { LpButton } from "@/components/ui/lp-button";
 import { buildBookConsultationHref } from "@/lib/consultant-booking-ref";
 import { ensureAuthenticated } from "@/features/auth/open-auth-modal";
 
-const DAY_ABBREV = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"] as const;
+const TABS = [
+  { id: "about", label: "About" },
+  { id: "services", label: "Procedures & Services" },
+  { id: "experience", label: "Experience" },
+  { id: "achievements", label: "Achievements" },
+] as const;
+
+type TabId = (typeof TABS)[number]["id"];
+
+const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 
 function formatFee(fee?: number | null) {
-  return `₹ ${((fee || 0) / 100).toLocaleString()}`;
-}
-
-function dayAbbrev(dayOfWeek: number) {
-  if (dayOfWeek >= 0 && dayOfWeek <= 6) return DAY_ABBREV[dayOfWeek];
-  return "—";
+  return `₹${((fee || 0) / 100).toLocaleString()}`;
 }
 
 export default function ConsultantDetailClient({ prof }: { prof: any }) {
   const router = useRouter();
+  const [tab, setTab] = useState<TabId>("about");
   const bookConsultationPath = buildBookConsultationHref(prof.id);
   const displayName = prof.displayName ?? prof.name ?? "Consultant";
   const location = prof.city?.trim() || "Online consultation";
   const qualifications = Array.isArray(prof.qualifications) ? prof.qualifications : [];
   const availability = Array.isArray(prof.availability) ? prof.availability : [];
+
+  const aboutText =
+    prof.bio?.trim() ||
+    `${displayName} is a trusted ${prof.specialization || "healthcare professional"} available through Protealth for secure, patient-focused consultation support.`;
+
+  const services = useMemo(() => {
+    const base = [prof.specialization, "Video consultation", "Follow-up care"].filter(Boolean) as string[];
+    return Array.from(new Set(base));
+  }, [prof.specialization]);
 
   const handleBookAppointment = () => {
     void (async () => {
@@ -45,172 +61,260 @@ export default function ConsultantDetailClient({ prof }: { prof: any }) {
     })();
   };
 
-  const aboutText =
-    prof.bio?.trim() ||
-    `${displayName} is a trusted ${prof.specialization || "healthcare professional"} available through HealthHere for secure, patient-focused consultation support.`;
-
-  const expertiseRows = buildExpertiseRows(prof.specialization);
-
-  const qualCards =
-    qualifications.length > 0
-      ? qualifications
-      : [
-          {
-            degree: prof.specialization || "Clinical practice",
-            institution: "Verified professional profile",
-            year: null as number | null,
-          },
-          {
-            degree: "Patient consultation",
-            institution: "HealthHere care access network",
-            year: null as number | null,
-          },
-        ];
-
   return (
-    <div className="min-h-0 bg-lp-surface pb-28 font-sans text-lp-on-surface antialiased lg:pb-16">
-      <main className="mx-auto max-w-7xl px-5 py-10 md:px-16">
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-8">
-          {/* Left: sticky profile card */}
-          <aside className="lg:col-span-4">
-            <div className="lg:sticky lg:top-28">
-              <div className="rounded-lg border border-lp-outline-variant/30 bg-lp-surface-container-lowest p-6 shadow-sm">
-                <div className="relative mb-6 aspect-square w-full overflow-hidden rounded-lg bg-lp-surface-container">
-                  {prof.profilePhotoUrl ? (
-                    <Image
-                      src={prof.profilePhotoUrl}
-                      alt={displayName}
-                      fill
-                      priority
-                      sizes="(max-width: 1024px) 100vw, 360px"
-                      className="object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-lp-surface-container-high to-lp-surface-container">
-                      <span className="font-heading text-4xl font-bold text-lp-brand/50">{displayName.slice(0, 2).toUpperCase()}</span>
-                    </div>
-                  )}
-                  {prof.isVerified ? (
-                    <div className="absolute left-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-white  shadow-md backdrop-blur-sm">
-                      <ShieldCheck className="size-4 shrink-0 text-lp-brand" aria-hidden />
-                    </div>
-                  ) : null}
-                </div>
+    <div className="min-h-0 bg-[#f4f7fb] pb-28 font-sans text-lp-on-surface lg:pb-16">
+      <div className="border-b border-lp-outline-variant/30 bg-white">
+        <div className="mx-auto max-w-7xl px-4 py-4 md:px-8">
+          <nav aria-label="Breadcrumb" className="mb-5 text-sm text-lp-on-surface-variant">
+            <ol className="flex flex-wrap items-center gap-1.5">
+              <li>
+                <Link href="/" className="hover:text-lp-brand">
+                  Home
+                </Link>
+              </li>
+              <li aria-hidden>/</li>
+              <li>
+                <Link href="/consultants" className="hover:text-lp-brand">
+                  Doctors
+                </Link>
+              </li>
+              <li aria-hidden>/</li>
+              <li className="font-semibold text-lp-on-surface">{displayName}</li>
+            </ol>
+          </nav>
 
-                <div className="mb-6 grid grid-cols-2 gap-4">
-                  <div className="rounded-lg bg-lp-surface-container-low p-4">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-lp-on-surface-variant">Experience</p>
-                    <p className="font-heading text-xl font-bold text-lp-on-surface">{prof.yearsOfExperience ?? 0}+ Yrs</p>
-                  </div>
-                  <div className="rounded-lg bg-lp-surface-container-low p-4">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-lp-on-surface-variant">Consultation Fee</p>
-                    <p className="font-heading text-xl font-bold text-lp-on-surface">{formatFee(prof.consultationFee)}</p>
-                  </div>
-                </div>
-
-                <div className="space-y-3">
-                  <LpButton
-                    type="button"
-                    variant="primary"
-                    fullWidth
-                    className="justify-center rounded-lg py-4 font-heading text-base font-bold normal-case tracking-normal"
-                    onClick={handleBookAppointment}
-                  >
-                    Book Appointment
-                    <ArrowRight className="size-5 shrink-0" aria-hidden />
-                  </LpButton>
-                  <p className="flex items-center justify-center gap-2 text-center text-xs font-medium text-emerald-700">
-                    <span className="size-2 shrink-0 animate-pulse rounded-full bg-emerald-500" aria-hidden />
-                    Accepting consultation requests
-                  </p>
-                </div>
-              </div>
-            </div>
-          </aside>
-
-          {/* Right: main content */}
-          <section className="space-y-10 lg:col-span-8">
-            <div data-purpose="profile-header">
-              <div className="mb-2 flex flex-wrap items-center gap-2">
-                <span className="rounded bg-lp-surface-container px-2.5 py-0.5 font-heading text-[11px] font-bold uppercase tracking-wide text-lp-brand">
-                  {prof.specialization || "Healthcare professional"}
-                </span>
-                <div className="flex items-center gap-1 text-sm font-bold text-amber-500">
-                  <Star className="size-4 fill-amber-400 text-amber-400" aria-hidden />
-                  <span className="text-lp-on-surface">Trusted specialist</span>
-                </div>
-              </div>
-              <h1 className="mb-4 font-heading text-4xl font-bold tracking-tight text-lp-cta-bg sm:text-5xl">{displayName}</h1>
-              <p className="flex flex-wrap items-center gap-x-1 text-sm text-lp-on-surface-variant">
-                <MapPin className="mr-0.5 size-4 shrink-0 text-lp-on-surface-variant" aria-hidden />
-                {location}
-              </p>
-            </div>
-
-            <div
-              className="rounded-lg border border-lp-outline-variant/30 bg-lp-surface-container-lowest p-8 shadow-sm"
-              data-purpose="about-section"
-            >
-              <SectionTitle>About Me</SectionTitle>
-              <p className="leading-relaxed text-lp-on-surface-variant">{aboutText}</p>
-            </div>
-
-            <div data-purpose="qualifications-section">
-              <SectionTitle className="mb-6">Qualifications &amp; Education</SectionTitle>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                {qualCards.map((qual: any, idx: number) => (
-                  <QualificationCard key={`${qual.degree}-${idx}`} qual={qual} />
-                ))}
-              </div>
-            </div>
-
-            <div data-purpose="expertise-section">
-              <SectionTitle className="mb-6">Areas of Expertise</SectionTitle>
-              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-                {expertiseRows.map((row) => (
-                  <ExpertiseBar key={row.label} label={row.label} value={row.value} />
-                ))}
-              </div>
-            </div>
-
-            <div
-              className="rounded-lg border border-lp-outline-variant/30 bg-lp-surface-container-lowest p-8 shadow-sm"
-              data-purpose="availability-section"
-            >
-              <SectionTitle className="mb-6">Weekly Schedule</SectionTitle>
-              {availability.length > 0 ? (
-                <>
-                  <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                    {availability.map((slot: any, idx: number) => (
-                      <div
-                        key={`${slot.day_of_week}-${idx}`}
-                        className="rounded-lg border border-lp-brand/15 bg-lp-surface-container-low/80 p-4 text-center"
-                      >
-                        <p className="mb-1 text-xs font-bold text-lp-brand">{dayAbbrev(slot.day_of_week)}</p>
-                        <p className="text-sm font-semibold text-lp-on-surface">
-                          {slot.start_time} – {slot.end_time}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                  <p className="mt-4 text-xs italic text-lp-on-surface-variant">
-                    * All times are in IST (GMT+5:30).
-                  </p>
-                </>
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
+            <div className="relative size-28 shrink-0 overflow-hidden rounded-2xl bg-lp-surface-container sm:size-32">
+              {prof.profilePhotoUrl ? (
+                <Image
+                  src={prof.profilePhotoUrl}
+                  alt={displayName}
+                  fill
+                  priority
+                  sizes="128px"
+                  className="object-cover"
+                />
               ) : (
-                <p className="text-sm text-lp-on-surface-variant">
-                  Weekly hours are not published yet. Use Book Appointment to request a time with {displayName.split(" ")[0] || "this specialist"}.
+                <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-lp-surface-container-high to-lp-surface-container">
+                  <span className="font-heading text-3xl font-bold text-lp-brand/40">
+                    {displayName.slice(0, 2).toUpperCase()}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <div className="mb-1 flex flex-wrap items-center gap-2">
+                <h1 className="font-heading text-2xl font-bold tracking-tight text-lp-cta-bg sm:text-3xl">
+                  {displayName}
+                </h1>
+                {prof.isVerified ? (
+                  <ShieldCheck className="size-5 text-lp-brand" aria-label="Verified" />
+                ) : null}
+              </div>
+              <p className="text-sm font-medium text-lp-on-surface-variant">
+                <Link
+                  href={`/consultants?specialty=${encodeURIComponent(prof.specialization || "")}`}
+                  className="text-lp-brand hover:underline"
+                >
+                  {prof.specialization || "Healthcare professional"}
+                </Link>
+              </p>
+              <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-lp-on-surface-variant">
+                <span>{prof.yearsOfExperience ?? 0}+ years experience</span>
+                <span className="inline-flex items-center gap-1">
+                  <MapPin className="size-3.5" aria-hidden />
+                  {location}
+                </span>
+                {qualifications[0]?.degree ? <span>{qualifications[0].degree}</span> : null}
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-6 flex gap-1 overflow-x-auto border-b border-lp-outline-variant/30">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id)}
+                className={cn(
+                  "shrink-0 border-b-2 px-4 py-3 text-sm font-semibold transition",
+                  tab === t.id
+                    ? "border-lp-brand text-lp-brand"
+                    : "border-transparent text-lp-on-surface-variant hover:text-lp-on-surface",
+                )}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <main className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-6 md:px-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <section className="space-y-6">
+          {tab === "about" && (
+            <>
+              <div className="rounded-2xl border border-lp-outline-variant/30 bg-white p-6 shadow-sm">
+                <p className="leading-relaxed text-lp-on-surface-variant">{aboutText}</p>
+              </div>
+
+              <div className="rounded-2xl border border-lp-outline-variant/30 bg-white p-6 shadow-sm">
+                <h2 className="mb-4 font-heading text-lg font-bold text-lp-on-surface">Clinic locations</h2>
+                <div className="rounded-xl border border-lp-brand/30 bg-lp-brand/5 p-4">
+                  <p className="font-heading font-bold text-lp-on-surface">Protealth video care</p>
+                  <p className="mt-1 text-sm text-lp-on-surface-variant">{location}</p>
+                  <p className="mt-3 text-sm font-semibold text-lp-on-surface">
+                    Online consult: {formatFee(prof.consultationFee)}
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-lp-outline-variant/30 bg-white p-6 shadow-sm">
+                <h2 className="mb-4 font-heading text-lg font-bold text-lp-on-surface">Education</h2>
+                {qualifications.length > 0 ? (
+                  <ul className="space-y-3">
+                    {qualifications.map((q: any, idx: number) => (
+                      <li
+                        key={`${q.degree}-${idx}`}
+                        className="flex gap-3 rounded-xl border border-lp-outline-variant/25 p-3"
+                      >
+                        <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-lp-surface-container text-lp-brand">
+                          <GraduationCap className="size-5" aria-hidden />
+                        </div>
+                        <div>
+                          <p className="font-heading font-semibold text-lp-on-surface">
+                            {q.degree || "Qualification"}
+                          </p>
+                          <p className="text-sm text-lp-on-surface-variant">
+                            {q.institution || "—"}
+                            {q.year != null ? ` · ${q.year}` : ""}
+                          </p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-lp-on-surface-variant">No education details listed yet.</p>
+                )}
+              </div>
+            </>
+          )}
+
+          {tab === "services" && (
+            <div className="rounded-2xl border border-lp-outline-variant/30 bg-white p-6 shadow-sm">
+              <h2 className="mb-4 font-heading text-lg font-bold text-lp-on-surface">Services</h2>
+              <div className="flex flex-wrap gap-2">
+                {services.map((s) => (
+                  <span
+                    key={s}
+                    className="rounded-full border border-lp-outline-variant/40 bg-lp-surface-container-low px-3 py-1.5 text-sm font-medium text-lp-on-surface"
+                  >
+                    {s}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {tab === "experience" && (
+            <div className="rounded-2xl border border-lp-outline-variant/30 bg-white p-6 shadow-sm">
+              <h2 className="mb-4 font-heading text-lg font-bold text-lp-on-surface">Experience</h2>
+              <p className="text-sm text-lp-on-surface-variant">
+                {prof.yearsOfExperience ?? 0}+ years of clinical practice
+                {prof.specialization ? ` in ${prof.specialization}` : ""}.
+              </p>
+              {availability.length > 0 ? (
+                <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {availability.map((slot: any, idx: number) => (
+                    <div
+                      key={`${slot.day_of_week}-${idx}`}
+                      className="rounded-xl border border-lp-outline-variant/30 bg-lp-surface-container-low/60 p-3 text-center"
+                    >
+                      <p className="text-xs font-bold text-lp-brand">
+                        {DAY_LABELS[slot.day_of_week] ?? "—"}
+                      </p>
+                      <p className="mt-1 text-sm font-semibold text-lp-on-surface">
+                        {slot.start_time} – {slot.end_time}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-4 text-sm text-lp-on-surface-variant">
+                  Weekly hours are published when you start booking.
                 </p>
               )}
             </div>
-          </section>
-        </div>
+          )}
+
+          {tab === "achievements" && (
+            <div className="rounded-2xl border border-lp-outline-variant/30 bg-white p-6 shadow-sm">
+              <h2 className="mb-2 font-heading text-lg font-bold text-lp-on-surface">Awards</h2>
+              <p className="mb-6 text-sm text-lp-on-surface-variant">No awards listed.</p>
+              <h2 className="mb-2 font-heading text-lg font-bold text-lp-on-surface">Memberships</h2>
+              <p className="text-sm text-lp-on-surface-variant">No memberships listed.</p>
+            </div>
+          )}
+        </section>
+
+        <aside className="lg:sticky lg:top-24 lg:self-start">
+          <div className="rounded-2xl border border-lp-outline-variant/30 bg-white p-5 shadow-sm">
+            <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-lp-on-surface-variant">
+              Appointment
+            </p>
+            <div className="mb-4 flex items-start gap-3 rounded-xl border border-lp-outline-variant/30 bg-lp-surface-container-low/50 p-3">
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-lp-brand/10 text-lp-brand">
+                <Video className="size-5" aria-hidden />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="font-heading text-sm font-bold text-lp-on-surface">Video consultation</p>
+                <p className="text-xs text-lp-on-surface-variant">Secure online visit</p>
+              </div>
+              <p className="shrink-0 font-heading text-sm font-bold text-lp-on-surface">
+                {formatFee(prof.consultationFee)}
+              </p>
+            </div>
+
+            {availability.length > 0 ? (
+              <div className="mb-4">
+                <p className="mb-2 text-xs font-semibold text-lp-on-surface-variant">Typical weekly hours</p>
+                <ul className="space-y-1.5 text-sm text-lp-on-surface">
+                  {availability.slice(0, 4).map((slot: any, idx: number) => (
+                    <li key={`aside-${slot.day_of_week}-${idx}`} className="flex justify-between gap-2">
+                      <span>{DAY_LABELS[slot.day_of_week] ?? "—"}</span>
+                      <span className="tabular-nums text-lp-on-surface-variant">
+                        {slot.start_time}–{slot.end_time}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
+            <LpButton
+              type="button"
+              variant="primary"
+              fullWidth
+              className="justify-center rounded-xl py-3.5 font-heading text-base font-bold normal-case tracking-normal"
+              onClick={handleBookAppointment}
+            >
+              Book appointment
+              <ArrowRight className="size-5 shrink-0" aria-hidden />
+            </LpButton>
+            <p className="mt-3 text-center text-xs text-lp-on-surface-variant">
+              You’ll pick a date and time on the next step.
+            </p>
+          </div>
+        </aside>
       </main>
 
-      <div className="fixed inset-x-0 bottom-0 z-50 border-t border-lp-outline-variant/40 bg-lp-surface-container-lowest/95 px-4 py-3 shadow-[0_-8px_24px_rgba(11,28,48,0.08)] backdrop-blur-md lg:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-50 border-t border-lp-outline-variant/40 bg-white/95 px-4 py-3 shadow-[0_-8px_24px_rgba(11,28,48,0.08)] backdrop-blur-md lg:hidden">
         <div className="mx-auto flex max-w-lg items-center gap-3">
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-lp-on-surface-variant">Consultation Fee</p>
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-lp-on-surface-variant">
+              Consultation fee
+            </p>
             <p className="flex items-center gap-0.5 font-heading text-lg font-bold text-lp-on-surface">
               <IndianRupee className="size-4 shrink-0" aria-hidden />
               {((prof.consultationFee || 0) / 100).toLocaleString()}
@@ -219,7 +323,7 @@ export default function ConsultantDetailClient({ prof }: { prof: any }) {
           <LpButton
             type="button"
             variant="primary"
-            className="shrink-0 rounded-lg px-5 py-3 font-heading text-sm font-bold normal-case tracking-normal"
+            className="shrink-0 rounded-xl px-5 py-3 font-heading text-sm font-bold normal-case tracking-normal"
             onClick={handleBookAppointment}
           >
             Book
@@ -229,52 +333,4 @@ export default function ConsultantDetailClient({ prof }: { prof: any }) {
       </div>
     </div>
   );
-}
-
-function SectionTitle({ children, className }: { children: React.ReactNode; className?: string }) {
-  return (
-    <h2 className={cn("mb-4 flex items-center gap-2 font-heading text-xl font-bold text-lp-on-surface", className)}>
-      <span className="h-6 w-1.5 shrink-0 rounded-full bg-lp-brand" aria-hidden />
-      {children}
-    </h2>
-  );
-}
-
-function QualificationCard({ qual }: { qual: any }) {
-  return (
-    <div className="rounded-lg border border-lp-outline-variant/30 bg-lp-surface-container-lowest p-5 transition-colors hover:border-lp-brand/40">
-      <div className="mb-3 flex items-start justify-between gap-3">
-        <div className="rounded-lg bg-lp-surface-container p-2 text-lp-brand">
-          <GraduationCap className="size-6" aria-hidden />
-        </div>
-        {qual.year != null ? <span className="text-xs font-medium text-lp-on-surface-variant">{qual.year}</span> : null}
-      </div>
-      <h3 className="font-heading font-bold leading-snug text-lp-on-surface">{qual.degree || "Qualification"}</h3>
-      <p className="mt-1 text-xs text-lp-on-surface-variant">{qual.institution || "—"}</p>
-    </div>
-  );
-}
-
-function ExpertiseBar({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="space-y-2">
-      <div className="flex justify-between text-sm font-medium text-lp-on-surface">
-        <span>{label}</span>
-        <span className="tabular-nums text-lp-on-surface-variant">{value}%</span>
-      </div>
-      <div className="h-2 w-full overflow-hidden rounded-full bg-lp-surface-container-high">
-        <div className="h-full rounded-full bg-lp-brand transition-[width] duration-500" style={{ width: `${value}%` }} />
-      </div>
-    </div>
-  );
-}
-
-function buildExpertiseRows(specialization: string | null | undefined) {
-  const primary = specialization?.trim() || "Clinical consultation";
-  return [
-    { label: primary, value: 95 },
-    { label: "Patient communication & education", value: 90 },
-    { label: "Care planning & follow-up", value: 88 },
-    { label: "Preventive guidance", value: 85 },
-  ];
 }
