@@ -7,23 +7,16 @@ import crypto from 'crypto'
  *
  * Format:  base64url(email) + "." + base64url(hmac_sha256(email, SECRET))
  *
- * No DB lookup required — verifying the HMAC proves the token was issued by us.
- * Tokens never expire (unsubscribe links should keep working).
- *
  * Required env:
  *   NEWSLETTER_UNSUBSCRIBE_SECRET   long random string used as the HMAC key
  */
 
 function getSecret(): string {
-    const secret =
-        process.env.NEWSLETTER_UNSUBSCRIBE_SECRET ||
-        // Fallback so dev never crashes; production MUST set the env var.
-        process.env.SUPABASE_SERVICE_ROLE_KEY ||
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    const secret = process.env.NEWSLETTER_UNSUBSCRIBE_SECRET?.trim()
 
-    if (!secret) {
+    if (!secret || secret.length < 32) {
         throw new Error(
-            'Missing NEWSLETTER_UNSUBSCRIBE_SECRET. Set a long random string in your environment.'
+            'Missing NEWSLETTER_UNSUBSCRIBE_SECRET. Set a long random string (32+ chars) in your environment. Do not fall back to public keys.',
         )
     }
     return secret

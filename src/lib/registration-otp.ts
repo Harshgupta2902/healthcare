@@ -6,14 +6,12 @@ const OTP_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
 function getOtpSecret(): string {
   const secret =
-    process.env.REGISTRATION_OTP_SECRET ||
-    process.env.NEWSLETTER_UNSUBSCRIBE_SECRET ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    process.env.REGISTRATION_OTP_SECRET?.trim() ||
+    process.env.NEWSLETTER_UNSUBSCRIBE_SECRET?.trim()
 
-  if (!secret) {
+  if (!secret || secret.length < 32) {
     throw new Error(
-      'Missing REGISTRATION_OTP_SECRET. Set a long random string in your environment.',
+      'Missing REGISTRATION_OTP_SECRET (or NEWSLETTER_UNSUBSCRIBE_SECRET). Set a long random string (32+ chars). Do not fall back to public keys.',
     )
   }
 
