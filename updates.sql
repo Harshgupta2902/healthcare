@@ -1913,3 +1913,69 @@ BEGIN
 END$$;
 
 NOTIFY pgrst, 'reload schema';
+
+-- =============================================================================
+-- Pending (2026-12-22): Provider / clinic partnership leads
+-- =============================================================================
+
+CREATE TABLE IF NOT EXISTS public.provider_leads (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  lead_type TEXT NOT NULL CHECK (lead_type IN ('doctor', 'clinic')),
+  full_name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  city TEXT NOT NULL,
+  message TEXT NOT NULL,
+  specialization TEXT,
+  years_of_experience TEXT,
+  organization_name TEXT,
+  doctor_count TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_provider_leads_created_at
+  ON public.provider_leads (created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_provider_leads_lead_type
+  ON public.provider_leads (lead_type);
+
+ALTER TABLE public.provider_leads ENABLE ROW LEVEL SECURITY;
+
+GRANT INSERT ON TABLE public.provider_leads TO anon, authenticated;
+GRANT ALL ON TABLE public.provider_leads TO service_role;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public' AND tablename = 'provider_leads'
+      AND policyname = 'Allow public provider lead insert'
+  ) THEN
+    CREATE POLICY "Allow public provider lead insert"
+      ON public.provider_leads
+      FOR INSERT
+      TO anon, authenticated
+      WITH CHECK (
+        lead_type IN ('doctor', 'clinic')
+        AND char_length(full_name) BETWEEN 2 AND 120
+        AND char_length(email) <= 320
+        AND char_length(phone) BETWEEN 8 AND 20
+        AND char_length(city) BETWEEN 2 AND 80
+        AND char_length(message) BETWEEN 10 AND 2000
+      );
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public' AND tablename = 'provider_leads'
+      AND policyname = 'Admins manage provider leads'
+  ) THEN
+    CREATE POLICY "Admins manage provider leads"
+      ON public.provider_leads
+      FOR ALL
+      TO authenticated
+      USING ((SELECT role FROM public.users WHERE id = auth.uid()) = 'admin')
+      WITH CHECK ((SELECT role FROM public.users WHERE id = auth.uid()) = 'admin');
+  END IF;
+END$$;
+
+NOTIFY pgrst, 'reload schema';
