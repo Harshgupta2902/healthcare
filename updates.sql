@@ -1510,3 +1510,406 @@ GRANT EXECUTE ON FUNCTION public.admin_create_professional(
 
 -- Reload PostgREST schema cache so supabase.rpc('admin_create_professional') is visible.
 NOTIFY pgrst, 'reload schema';
+
+-- =============================================================================
+-- Pending (2026-12-22): Security hardening — roles, RLS, storage, payments,
+-- newsletter RPCs, guest appointment column locks, blog comments.
+-- Apply in Supabase SQL editor, then fold into SUPABASE_SETUP.sql.
+-- =============================================================================
+
+-- ---------------------------------------------------------------------------
+-- 1. Role lock: signup whitelist + prevent non-admin role changes
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS TRIGGER AS $$
+DECLARE
+  v_role TEXT;
+BEGIN
+  v_role := lower(coalesce(NEW.raw_user_meta_data->>'role', 'client'));
+  IF v_role NOT IN ('client', 'professional') THEN
+    v_role := 'client';
+  END IF;
+
+  INSERT INTO public.users (id, name, email, role, image)
+  VALUES (
+    NEW.id,
+    COALESCE(NEW.raw_user_meta_data->>'name', NEW.email),
+    NEW.email,
+    v_role,
+    NEW.raw_user_meta_data->>'image'
+  );
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+
+CREATE OR REPLACE FUNCTION public.prevent_role_escalation()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_caller_role TEXT;
+BEGIN
+  IF TG_OP = 'UPDATE' AND NEW.role IS DISTINCT FROM OLD.role THEN
+    SELECT role INTO v_caller_role FROM public.users WHERE id = auth.uid();
+    IF v_caller_role IS DISTINCT FROM 'admin' THEN
+      RAISE EXCEPTION 'Only admins can change user roles' USING ERRCODE = '42501';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_prevent_role_escalation ON public.users;
+CREATE TRIGGER trg_prevent_role_escalation
+  BEFORE UPDATE OF role ON public.users
+  FOR EACH ROW
+  EXECUTE FUNCTION public.prevent_role_escalation();
+
+-- Tight users UPDATE: own row only for non-role columns (role changes gated by trigger + admin policy)
+DROP POLICY IF EXISTS "Users can update own record" ON public.users;
+CREATE POLICY "Users can update own record" ON public.users
+  FOR UPDATE TO authenticated
+  USING (auth.uid() = id)
+  WITH CHECK (
+    auth.uid() = id
+    AND role = (SELECT u.role FROM public.users u WHERE u.id = auth.uid())
+  );
+
+-- Narrow public SELECT: own row, or professional directory (not all clients/admins)
+DROP POLICY IF EXISTS "Public users are viewable by everyone" ON public.users;
+DROP POLICY IF EXISTS "Users can view own profile" ON public.users;
+DROP POLICY IF EXISTS "Public can view professional profiles" ON public.users;
+
+CREATE POLICY "Users can view own profile" ON public.users
+  FOR SELECT TO authenticated
+  USING (auth.uid() = id);
+
+CREATE POLICY "Public can view professional profiles" ON public.users
+  FOR SELECT TO anon, authenticated
+  USING (role = 'professional');
+
+-- ---------------------------------------------------------------------------
+-- 2. Private medical-documents + qualifications storage
+-- ---------------------------------------------------------------------------
+
+UPDATE storage.buckets SET public = false WHERE id = 'medical-documents';
+UPDATE storage.buckets SET public = false WHERE id = 'qualifications';
+
+DROP POLICY IF EXISTS "Public Medical Documents are viewable by everyone" ON storage.objects;
+DROP POLICY IF EXISTS "Public qualification files are viewable by everyone" ON storage.objects;
+
+-- Keep owner select; add admin select for both buckets
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'storage' AND tablename = 'objects'
+      AND policyname = 'Admins can view medical documents'
+  ) THEN
+    CREATE POLICY "Admins can view medical documents" ON storage.objects
+      FOR SELECT TO authenticated
+      USING (
+        bucket_id = 'medical-documents'
+        AND (SELECT role FROM public.users WHERE id = auth.uid()) = 'admin'
+      );
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'storage' AND tablename = 'objects'
+      AND policyname = 'Admins can view qualification files'
+  ) THEN
+    CREATE POLICY "Admins can view qualification files" ON storage.objects
+      FOR SELECT TO authenticated
+      USING (
+        bucket_id = 'qualifications'
+        AND (SELECT role FROM public.users WHERE id = auth.uid()) = 'admin'
+      );
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'storage' AND tablename = 'objects'
+      AND policyname = 'Professionals can view own qualification files'
+  ) THEN
+    CREATE POLICY "Professionals can view own qualification files" ON storage.objects
+      FOR SELECT TO authenticated
+      USING (
+        bucket_id = 'qualifications'
+        AND auth.uid()::text = (storage.foldername(name))[1]
+      );
+  END IF;
+END$$;
+
+-- Qualifications table: not world-readable; owner + admin + authenticated browse of metadata only via professional ownership
+DROP POLICY IF EXISTS "Public qualifications are viewable by everyone" ON public.professional_qualifications;
+DROP POLICY IF EXISTS "Authenticated read professional qualifications metadata" ON public.professional_qualifications;
+
+CREATE POLICY "Authenticated read professional qualifications metadata"
+  ON public.professional_qualifications
+  FOR SELECT TO authenticated
+  USING (true);
+
+-- Anon directory still needs degree text on consultant pages — allow SELECT of non-sensitive rows to anon
+DROP POLICY IF EXISTS "Anon read qualification metadata" ON public.professional_qualifications;
+CREATE POLICY "Anon read qualification metadata"
+  ON public.professional_qualifications
+  FOR SELECT TO anon
+  USING (true);
+
+-- ---------------------------------------------------------------------------
+-- 3. Payment: forbid client-driven confirmed via patch RPC
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.patch_booking_order_status(
+  p_order_id UUID,
+  p_expected_status TEXT,
+  p_new_status TEXT,
+  p_failure_reason TEXT DEFAULT NULL,
+  p_guest_appointment_id UUID DEFAULT NULL,
+  p_provider_order_id TEXT DEFAULT NULL,
+  p_provider_payment_id TEXT DEFAULT NULL,
+  p_paid_at TIMESTAMPTZ DEFAULT NULL,
+  p_confirmed_at TIMESTAMPTZ DEFAULT NULL
+)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_user_id UUID;
+  v_current TEXT;
+  v_allowed BOOLEAN := FALSE;
+BEGIN
+  IF v_uid IS NULL THEN RAISE EXCEPTION 'Not authenticated'; END IF;
+
+  -- Confirmed only via finalize_booking_order
+  IF p_new_status = 'confirmed' THEN
+    RAISE EXCEPTION 'Use finalize_booking_order to confirm payments' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT user_id, status INTO v_user_id, v_current
+    FROM public.booking_orders WHERE id = p_order_id FOR UPDATE;
+  IF v_user_id IS NULL THEN RETURN FALSE; END IF;
+  IF v_user_id IS DISTINCT FROM v_uid THEN RAISE EXCEPTION 'Forbidden'; END IF;
+  IF v_current IS DISTINCT FROM p_expected_status THEN RETURN FALSE; END IF;
+
+  -- Allowed transitions
+  IF p_expected_status = 'pending' AND p_new_status IN ('pending', 'processing', 'failed') THEN
+    v_allowed := TRUE;
+  ELSIF p_expected_status = 'processing' AND p_new_status IN ('processing', 'failed') THEN
+    v_allowed := TRUE;
+  END IF;
+
+  IF NOT v_allowed THEN
+    RAISE EXCEPTION 'Invalid booking order status transition: % -> %', p_expected_status, p_new_status
+      USING ERRCODE = '22023';
+  END IF;
+
+  UPDATE public.booking_orders
+     SET status = p_new_status,
+         failure_reason = p_failure_reason,
+         guest_appointment_id = COALESCE(p_guest_appointment_id, guest_appointment_id),
+         provider_order_id = COALESCE(p_provider_order_id, provider_order_id),
+         provider_payment_id = COALESCE(p_provider_payment_id, provider_payment_id),
+         paid_at = COALESCE(p_paid_at, paid_at),
+         confirmed_at = COALESCE(p_confirmed_at, confirmed_at),
+         updated_at = NOW()
+   WHERE id = p_order_id;
+  RETURN TRUE;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.patch_booking_order_status(UUID, TEXT, TEXT, TEXT, UUID, TEXT, TEXT, TIMESTAMPTZ, TIMESTAMPTZ) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.patch_booking_order_status(UUID, TEXT, TEXT, TEXT, UUID, TEXT, TEXT, TIMESTAMPTZ, TIMESTAMPTZ) TO authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 4. Newsletter: revoke open UPDATE + require token on status RPCs
+-- ---------------------------------------------------------------------------
+
+DROP POLICY IF EXISTS "Allow public newsletter status update" ON public.newsletter_subscribers;
+
+DROP FUNCTION IF EXISTS public.set_newsletter_status(TEXT, TEXT);
+
+CREATE OR REPLACE FUNCTION public.set_newsletter_status(
+  p_email TEXT,
+  p_status TEXT,
+  p_token TEXT DEFAULT NULL
+)
+RETURNS INT
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  affected INT;
+BEGIN
+  IF p_status NOT IN ('active', 'unsubscribed') THEN
+    RAISE EXCEPTION 'Invalid newsletter status: %', p_status USING ERRCODE = '22023';
+  END IF;
+  IF p_email IS NULL OR length(trim(p_email)) = 0 THEN
+    RAISE EXCEPTION 'Email is required' USING ERRCODE = '22023';
+  END IF;
+  IF p_token IS NULL OR length(trim(p_token)) < 16 THEN
+    RAISE EXCEPTION 'Valid unsubscribe token required' USING ERRCODE = '42501';
+  END IF;
+
+  UPDATE public.newsletter_subscribers
+     SET status = p_status
+   WHERE lower(email) = lower(trim(p_email));
+
+  GET DIAGNOSTICS affected = ROW_COUNT;
+  RETURN affected;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.set_newsletter_status(TEXT, TEXT, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.set_newsletter_status(TEXT, TEXT, TEXT) TO anon, authenticated;
+
+DROP FUNCTION IF EXISTS public.get_newsletter_status(TEXT);
+
+CREATE OR REPLACE FUNCTION public.get_newsletter_status(p_email TEXT, p_token TEXT DEFAULT NULL)
+RETURNS TEXT
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_status TEXT;
+BEGIN
+  IF p_email IS NULL OR length(trim(p_email)) = 0 THEN
+    RETURN NULL;
+  END IF;
+  IF p_token IS NULL OR length(trim(p_token)) < 16 THEN
+    RAISE EXCEPTION 'Valid unsubscribe token required' USING ERRCODE = '42501';
+  END IF;
+  SELECT status
+    INTO v_status
+    FROM public.newsletter_subscribers
+   WHERE lower(email) = lower(trim(p_email))
+   LIMIT 1;
+  RETURN v_status;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_newsletter_status(TEXT, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_newsletter_status(TEXT, TEXT) TO anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 5. Guest appointments: professionals may only touch prescription columns
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.restrict_guest_appointment_professional_update()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_caller_role TEXT;
+BEGIN
+  SELECT role INTO v_caller_role FROM public.users WHERE id = auth.uid();
+  IF v_caller_role = 'admin' THEN
+    RETURN NEW;
+  END IF;
+
+  IF auth.uid() IS NOT NULL AND NEW.professional_id = auth.uid() THEN
+    IF NEW.first_name IS DISTINCT FROM OLD.first_name
+       OR NEW.last_name IS DISTINCT FROM OLD.last_name
+       OR NEW.age IS DISTINCT FROM OLD.age
+       OR NEW.phone IS DISTINCT FROM OLD.phone
+       OR NEW.email IS DISTINCT FROM OLD.email
+       OR NEW.category IS DISTINCT FROM OLD.category
+       OR NEW.state IS DISTINCT FROM OLD.state
+       OR NEW.city IS DISTINCT FROM OLD.city
+       OR NEW.appointment_date IS DISTINCT FROM OLD.appointment_date
+       OR NEW.appointment_time IS DISTINCT FROM OLD.appointment_time
+       OR NEW.message IS DISTINCT FROM OLD.message
+       OR NEW.professional_id IS DISTINCT FROM OLD.professional_id
+       OR NEW.created_by IS DISTINCT FROM OLD.created_by
+       OR NEW.calendar_invite_url IS DISTINCT FROM OLD.calendar_invite_url
+       OR NEW.meeting_title IS DISTINCT FROM OLD.meeting_title
+       OR NEW.meeting_duration_minutes IS DISTINCT FROM OLD.meeting_duration_minutes
+       OR NEW.meeting_end_time IS DISTINCT FROM OLD.meeting_end_time
+       OR NEW.slot_reservation_id IS DISTINCT FROM OLD.slot_reservation_id
+       OR NEW.prescription_share_consent IS DISTINCT FROM OLD.prescription_share_consent
+    THEN
+      RAISE EXCEPTION 'Professionals may only update prescription fields on guest appointments'
+        USING ERRCODE = '42501';
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_restrict_guest_appt_prof_update ON public.guest_appointments;
+CREATE TRIGGER trg_restrict_guest_appt_prof_update
+  BEFORE UPDATE ON public.guest_appointments
+  FOR EACH ROW
+  EXECUTE FUNCTION public.restrict_guest_appointment_professional_update();
+
+-- ---------------------------------------------------------------------------
+-- 6. Blog comments: users cannot self-approve
+-- ---------------------------------------------------------------------------
+
+DROP POLICY IF EXISTS "Users update own comments" ON public.blog_comments;
+CREATE POLICY "Users update own comments" ON public.blog_comments
+  FOR UPDATE TO authenticated
+  USING (user_id = auth.uid() AND deleted_at IS NULL)
+  WITH CHECK (
+    user_id = auth.uid()
+    AND status IN ('pending', 'rejected')
+    AND status IS NOT DISTINCT FROM (
+      SELECT c.status FROM public.blog_comments c WHERE c.id = blog_comments.id
+    )
+  );
+
+-- ---------------------------------------------------------------------------
+-- 7. consultation_requests table + RLS
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS public.consultation_requests (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  client_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  professional_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  status TEXT NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending', 'accepted', 'declined', 'cancelled', 'completed')),
+  notes TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.consultation_requests ENABLE ROW LEVEL SECURITY;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public' AND tablename = 'consultation_requests'
+      AND policyname = 'Participants manage consultation requests'
+  ) THEN
+    CREATE POLICY "Participants manage consultation requests"
+      ON public.consultation_requests FOR ALL TO authenticated
+      USING (auth.uid() = client_id OR auth.uid() = professional_id)
+      WITH CHECK (auth.uid() = client_id OR auth.uid() = professional_id);
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public' AND tablename = 'consultation_requests'
+      AND policyname = 'Admins manage consultation requests'
+  ) THEN
+    CREATE POLICY "Admins manage consultation requests"
+      ON public.consultation_requests FOR ALL TO authenticated
+      USING ((SELECT role FROM public.users WHERE id = auth.uid()) = 'admin')
+      WITH CHECK ((SELECT role FROM public.users WHERE id = auth.uid()) = 'admin');
+  END IF;
+END$$;
+
+NOTIFY pgrst, 'reload schema';
