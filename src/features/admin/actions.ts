@@ -21,6 +21,7 @@ import {
 } from '@/lib/booking-settings'
 import { isValidHourlyAvailabilityWindow } from '@/lib/booking/slots'
 import { normalizeAvailabilityTime } from '@/lib/booking/timezone'
+import { ilikeContainsPattern } from '@/lib/postgrest-search'
 
 // ============================================
 // SCHEMAS
@@ -194,8 +195,9 @@ export async function getUsers(page: number = 1, limit: number = 10, search?: st
     .eq('role', 'client')
     .order('created_at', { ascending: false })
 
-  if (search) {
-    query = query.or(`name.ilike.%${search}%,email.ilike.%${search}%`)
+  const term = ilikeContainsPattern(search)
+  if (term) {
+    query = query.or(`name.ilike.${term},email.ilike.${term}`)
   }
 
   const from = (page - 1) * limit
@@ -1047,8 +1049,11 @@ export async function getMedicalHistory(page: number = 1, limit: number = 10, se
     `, { count: 'exact' })
     .order('created_at', { ascending: false })
 
-  if (search) {
-    query = query.or(`condition_name.ilike.%${search}%,status.ilike.%${search}%`)
+  {
+    const term = ilikeContainsPattern(search)
+    if (term) {
+      query = query.or(`condition_name.ilike.${term},status.ilike.${term}`)
+    }
   }
 
   const from = (page - 1) * limit
@@ -1135,8 +1140,11 @@ export async function getMedications(page: number = 1, limit: number = 10, searc
     `, { count: 'exact' })
     .order('created_at', { ascending: false })
 
-  if (search) {
-    query = query.or(`medication_name.ilike.%${search}%,dosage.ilike.%${search}%`)
+  {
+    const term = ilikeContainsPattern(search)
+    if (term) {
+      query = query.or(`medication_name.ilike.${term},dosage.ilike.${term}`)
+    }
   }
 
   const from = (page - 1) * limit
@@ -1223,8 +1231,11 @@ export async function getDocuments(page: number = 1, limit: number = 10, search?
     `, { count: 'exact' })
     .order('upload_date', { ascending: false })
 
-  if (search) {
-    query = query.or(`document_name.ilike.%${search}%,document_type.ilike.%${search}%`)
+  {
+    const term = ilikeContainsPattern(search)
+    if (term) {
+      query = query.or(`document_name.ilike.${term},document_type.ilike.${term}`)
+    }
   }
 
   const from = (page - 1) * limit
@@ -1233,7 +1244,20 @@ export async function getDocuments(page: number = 1, limit: number = 10, search?
   const { data, error, count } = await query.range(from, to)
 
   if (error) return { success: false as const, error: error.message, data: [], count: 0 }
-  return { success: true as const, data: data || [], count: count || 0 }
+
+  const { extractStorageObjectPath } = await import('@/lib/storage-path')
+  const rows = await Promise.all(
+    (data || []).map(async (row) => {
+      const objectPath = extractStorageObjectPath(row.file_url as string | null, 'medical-documents')
+      if (!objectPath) return row
+      const { data: signed } = await supabase.storage
+        .from('medical-documents')
+        .createSignedUrl(objectPath, 60 * 60)
+      return signed?.signedUrl ? { ...row, file_url: signed.signedUrl } : row
+    }),
+  )
+
+  return { success: true as const, data: rows, count: count || 0 }
 }
 
 export async function createDocument(data: z.infer<typeof documentSchema>) {
@@ -1324,10 +1348,10 @@ export async function getQualificationCredentialsForAdmin(
     .not('document_url', 'is', null)
     .order('created_at', { ascending: false })
 
-  if (search?.trim()) {
-    const q = search.trim().replace(/[%*,]/g, '')
-    if (q) {
-      query = query.or(`degree.ilike.%${q}%,institution.ilike.%${q}%`)
+  {
+    const term = ilikeContainsPattern(search)
+    if (term) {
+      query = query.or(`degree.ilike.${term},institution.ilike.${term}`)
     }
   }
 
@@ -1337,7 +1361,20 @@ export async function getQualificationCredentialsForAdmin(
   const { data, error, count } = await query.range(from, to)
 
   if (error) return { success: false as const, error: error.message, data: [], count: 0 }
-  return { success: true as const, data: data || [], count: count || 0 }
+
+  const { extractStorageObjectPath } = await import('@/lib/storage-path')
+  const rows = await Promise.all(
+    (data || []).map(async (row) => {
+      const objectPath = extractStorageObjectPath(row.document_url as string | null, 'qualifications')
+      if (!objectPath) return row
+      const { data: signed } = await supabase.storage
+        .from('qualifications')
+        .createSignedUrl(objectPath, 60 * 60)
+      return signed?.signedUrl ? { ...row, document_url: signed.signedUrl } : row
+    }),
+  )
+
+  return { success: true as const, data: rows, count: count || 0 }
 }
 
 export async function setQualificationDocumentApproval(input: z.infer<typeof qualificationDocumentApprovalSchema>) {
@@ -1384,8 +1421,11 @@ export async function getInsurance(page: number = 1, limit: number = 10, search?
     `, { count: 'exact' })
     .order('created_at', { ascending: false })
 
-  if (search) {
-    query = query.or(`provider_name.ilike.%${search}%,policy_number.ilike.%${search}%`)
+  {
+    const term = ilikeContainsPattern(search)
+    if (term) {
+      query = query.or(`provider_name.ilike.${term},policy_number.ilike.${term}`)
+    }
   }
 
   const from = (page - 1) * limit

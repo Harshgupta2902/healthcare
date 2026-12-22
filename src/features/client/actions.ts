@@ -23,6 +23,7 @@ import {
     getClientIpFromHeaders,
 } from '@/lib/device-rate-limit'
 import { headers } from 'next/headers'
+import { extractStorageObjectPath } from '@/lib/storage-path'
 
 const medicalProfileSchema = z
     .object({
@@ -292,13 +293,32 @@ export async function addMedicalDocument(formData: FormData): Promise<AddMedical
             return { success: false, error: 'File and document name are required.' }
         }
 
+        const ALLOWED_MIME = new Set([
+            'image/jpeg',
+            'image/png',
+            'image/webp',
+            'image/gif',
+            'application/pdf',
+        ])
+        const ALLOWED_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif', 'pdf'])
+        const rawExt = (file.name.split('.').pop() || '').toLowerCase()
+        if (!ALLOWED_MIME.has(file.type) || !ALLOWED_EXT.has(rawExt)) {
+            return {
+                success: false,
+                error: 'Only PDF or image files (JPEG, PNG, WebP, GIF) are allowed.',
+            }
+        }
+        if (file.size > 15 * 1024 * 1024) {
+            return { success: false, error: 'File must be 15 MB or smaller.' }
+        }
+
         const isImage = file.type.startsWith('image/');
-        const fileExt = isImage ? 'webp' : file.name.split('.').pop();
+        const fileExt = isImage ? 'webp' : 'pdf';
         const fileName = `${crypto.randomBytes(16).toString('hex')}.${fileExt}`;
         const filePath = `${user.id}/${fileName}`;
 
         let uploadBuffer: Buffer | ArrayBuffer = await file.arrayBuffer();
-        let contentType = file.type;
+        let contentType = isImage ? 'image/webp' : 'application/pdf';
 
         if (isImage) {
             try {
@@ -310,7 +330,7 @@ export async function addMedicalDocument(formData: FormData): Promise<AddMedical
                 contentType = 'image/webp';
             } catch (err) {
                 console.error("Optimization failed for document:", err);
-                uploadBuffer = await file.arrayBuffer();
+                return { success: false, error: 'Could not process the image. Try another file.' }
             }
         }
 
@@ -323,14 +343,18 @@ export async function addMedicalDocument(formData: FormData): Promise<AddMedical
 
         if (uploadError) return { success: false, error: uploadError.message };
 
-        const { data: { publicUrl } } = supabase.storage
+        const { data: signed, error: signError } = await supabase.storage
             .from('medical-documents')
-            .getPublicUrl(filePath);
+            .createSignedUrl(filePath, 60 * 60 * 24 * 7)
+
+        if (signError || !signed?.signedUrl) {
+            return { success: false, error: signError?.message || 'Could not create document URL.' }
+        }
 
         const parsed = documentSchema.safeParse({
             documentName,
             documentType,
-            fileUrl: publicUrl,
+            fileUrl: filePath,
             fileSize: uploadBuffer instanceof Buffer ? uploadBuffer.length : file.size,
             notes,
         })
@@ -342,13 +366,13 @@ export async function addMedicalDocument(formData: FormData): Promise<AddMedical
                 user_id: user.id,
                 document_name: parsed.data.documentName,
                 document_type: parsed.data.documentType,
-                file_url: parsed.data.fileUrl,
+                file_url: filePath,
                 file_size: parsed.data.fileSize,
                 notes: parsed.data.notes,
             })
 
         if (error) return { success: false, error: error.message }
-        return { success: true, fileUrl: publicUrl }
+        return { success: true, fileUrl: signed.signedUrl }
     } catch (e: unknown) {
         const msg = e instanceof Error ? e.message : 'Failed to upload document.'
         return { success: false, error: msg }
@@ -369,12 +393,9 @@ export async function deleteMedicalDocument(id: string) {
 
     if (doc?.file_url) {
         try {
-            const pathParts = doc.file_url.split('/medical-documents/')
-            if (pathParts.length > 1) {
-                const storagePath = pathParts[1]
-                await supabase.storage
-                    .from('medical-documents')
-                    .remove([storagePath])
+            const storagePath = extractStorageObjectPath(doc.file_url, 'medical-documents')
+            if (storagePath) {
+                await supabase.storage.from('medical-documents').remove([storagePath])
             }
         } catch (err) {
             console.error("Failed to delete from storage:", err)
@@ -524,18 +545,30 @@ export async function getClientDashboardData() {
             createdAt: item.created_at,
             updatedAt: item.updated_at
         })) || [],
-        documents: documents?.map(item => ({
-            id: item.id,
-            userId: item.user_id,
-            documentName: item.document_name,
-            documentType: item.document_type,
-            fileUrl: item.file_url,
-            fileSize: item.file_size,
-            uploadDate: item.upload_date,
-            notes: item.notes,
-            createdAt: item.created_at,
-            updatedAt: item.updated_at
-        })) || [],
+        documents: await Promise.all(
+            (documents || []).map(async (item) => {
+                let fileUrl = item.file_url as string
+                const objectPath = extractStorageObjectPath(fileUrl, 'medical-documents')
+                if (objectPath) {
+                    const { data: signed } = await supabase.storage
+                        .from('medical-documents')
+                        .createSignedUrl(objectPath, 60 * 60)
+                    if (signed?.signedUrl) fileUrl = signed.signedUrl
+                }
+                return {
+                    id: item.id,
+                    userId: item.user_id,
+                    documentName: item.document_name,
+                    documentType: item.document_type,
+                    fileUrl,
+                    fileSize: item.file_size,
+                    uploadDate: item.upload_date,
+                    notes: item.notes,
+                    createdAt: item.created_at,
+                    updatedAt: item.updated_at,
+                }
+            }),
+        ),
         insurance: insurance?.map(item => ({
             id: item.id,
             userId: item.user_id,
@@ -668,11 +701,16 @@ export async function subscribeNewsletter(input: SubscribeNewsletterInput | stri
  * Set the newsletter status for a verified email via the SECURITY DEFINER RPC.
  * Returns the number of affected rows (0 means email isn't in the list).
  */
-async function setNewsletterStatus(email: string, status: 'active' | 'unsubscribed') {
+async function setNewsletterStatus(
+    email: string,
+    status: 'active' | 'unsubscribed',
+    token: string,
+) {
     const supabase = await createClient()
     const { data, error } = await supabase.rpc('set_newsletter_status', {
         p_email: email,
         p_status: status,
+        p_token: token,
     })
     if (error) {
         console.error('[setNewsletterStatus] RPC error:', error)
@@ -692,7 +730,7 @@ export async function unsubscribeNewsletter(token: string) {
         return { success: false as const, error: verified.error }
     }
 
-    const result = await setNewsletterStatus(verified.email, 'unsubscribed')
+    const result = await setNewsletterStatus(verified.email, 'unsubscribed', token)
     if (!result.ok) return { success: false as const, error: result.error }
     if (result.affected === 0) {
         return {
@@ -716,6 +754,7 @@ export async function getNewsletterStatusByToken(token: string) {
     const supabase = await createClient()
     const { data, error } = await supabase.rpc('get_newsletter_status', {
         p_email: verified.email,
+        p_token: token,
     })
 
     if (error) {

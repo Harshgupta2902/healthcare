@@ -22,6 +22,7 @@ import { isValidHourlyAvailabilityWindow } from '@/lib/booking/slots'
 import { normalizeAvailabilityTime } from '@/lib/booking/timezone'
 import type { FieldChange } from '@/lib/admin-notifications'
 import { fetchSharedPrescriptionCountsByGuestAppointmentIds } from '@/features/prescription-sharing/actions'
+import { sanitizeRichHtml } from '@/lib/sanitize-rich-html'
 
 const profileSchema = z
     .object({
@@ -73,7 +74,8 @@ const qualificationSchema = z.object({
     degree: z.string().min(1, "Degree is required").max(500),
     institution: z.string().min(1, "Institution is required").max(500),
     year: z.number().int().min(1900).max(2100).optional().nullable(),
-    documentUrl: z.string().url("Invalid document URL"),
+    /** Storage object path or legacy absolute URL */
+    documentUrl: z.string().min(1, "Document is required").max(2000),
 })
 
 export type SanitizedQualificationRow = {
@@ -117,7 +119,7 @@ const reuploadQualificationDocumentSchema = z.object({
 })
 
 type QualificationFileUploadResult =
-    | { success: true; publicUrl: string; storagePath: string }
+    | { success: true; publicUrl: string; storagePath: string; signedUrl: string }
     | { success: false; error: string }
 
 async function uploadQualificationFile(
@@ -133,10 +135,23 @@ async function uploadQualificationFile(
         return { success: false, error: 'File is too large (maximum 10 MB).' }
     }
 
+    const ALLOWED_MIME = new Set([
+        'image/jpeg',
+        'image/png',
+        'image/webp',
+        'image/gif',
+        'application/pdf',
+    ])
+    const rawExt = path.extname(file.name).replace('.', '').toLowerCase()
+    const ALLOWED_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif', 'pdf'])
+    if (!ALLOWED_MIME.has(file.type) || !ALLOWED_EXT.has(rawExt)) {
+        return { success: false, error: 'Only PDF or image files (JPEG, PNG, WebP, GIF) are allowed.' }
+    }
+
     const isImage = file.type.startsWith('image/')
     let uploadBody: Buffer | ArrayBuffer = await file.arrayBuffer()
-    let contentType = file.type || 'application/octet-stream'
-    let ext = path.extname(file.name) || (isImage ? '.jpg' : '.bin')
+    let contentType = isImage ? 'image/webp' : 'application/pdf'
+    let ext = isImage ? '.webp' : '.pdf'
 
     if (isImage) {
         try {
@@ -148,7 +163,7 @@ async function uploadQualificationFile(
             contentType = 'image/webp'
             ext = '.webp'
         } catch {
-            uploadBody = await file.arrayBuffer()
+            return { success: false, error: 'Could not process the image. Try another file.' }
         }
     }
 
@@ -167,19 +182,26 @@ async function uploadQualificationFile(
         return { success: false, error: uploadError.message }
     }
 
-    const { data: { publicUrl } } = supabase.storage
+    const { data: signed, error: signError } = await supabase.storage
         .from('qualifications')
-        .getPublicUrl(storagePath)
+        .createSignedUrl(storagePath, 60 * 60 * 24 * 7)
 
-    return { success: true, publicUrl, storagePath }
+    if (signError || !signed?.signedUrl) {
+        await supabase.storage.from('qualifications').remove([storagePath])
+        return { success: false, error: signError?.message || 'Could not create document URL.' }
+    }
+
+    // Persist bare path in DB so URLs can be re-signed; return signed URL for immediate UI use.
+    return { success: true, publicUrl: storagePath, storagePath, signedUrl: signed.signedUrl }
 }
 
 async function removeQualificationStorageFile(
     supabase: Awaited<ReturnType<typeof createClient>>,
     url: string
 ) {
-    if (url.includes('/qualifications/')) {
-        const storagePath = url.split('/qualifications/')[1]
+    const { extractStorageObjectPath } = await import('@/lib/storage-path')
+    const storagePath = extractStorageObjectPath(url, 'qualifications')
+    if (storagePath) {
         const { error: removeErr } = await supabase.storage.from('qualifications').remove([storagePath])
         if (removeErr) {
             console.error('Failed to remove qualification file from storage:', removeErr)
@@ -194,6 +216,20 @@ async function removeQualificationStorageFile(
             console.error('Failed to delete legacy local file:', err)
         }
     }
+}
+
+async function signQualificationDocumentUrl(
+    supabase: Awaited<ReturnType<typeof createClient>>,
+    stored: string | null,
+): Promise<string | null> {
+    if (!stored) return null
+    const { extractStorageObjectPath } = await import('@/lib/storage-path')
+    const objectPath = extractStorageObjectPath(stored, 'qualifications')
+    if (!objectPath) return stored
+    const { data } = await supabase.storage
+        .from('qualifications')
+        .createSignedUrl(objectPath, 60 * 60)
+    return data?.signedUrl ?? null
 }
 
 const availabilitySchema = z.object({
@@ -389,13 +425,13 @@ export async function addQualification(formData: FormData): Promise<AddQualifica
             return { success: false, error: uploaded.error }
         }
 
-        const { publicUrl, storagePath } = uploaded
+        const { storagePath, signedUrl } = uploaded
 
         const parsed = qualificationSchema.safeParse({
             degree,
             institution,
             year,
-            documentUrl: publicUrl,
+            documentUrl: storagePath,
         })
 
         if (!parsed.success) {
@@ -415,7 +451,7 @@ export async function addQualification(formData: FormData): Promise<AddQualifica
                 degree: parsed.data.degree,
                 institution: parsed.data.institution,
                 year: parsed.data.year ?? null,
-                document_url: parsed.data.documentUrl,
+                document_url: storagePath,
                 document_approved: null,
             })
 
@@ -440,7 +476,7 @@ export async function addQualification(formData: FormData): Promise<AddQualifica
             },
         })
 
-        return { success: true, documentUrl: publicUrl }
+        return { success: true, documentUrl: signedUrl }
     } catch (e: unknown) {
         const message = e instanceof Error ? e.message : 'Something went wrong while saving your credential.'
         console.error('addQualification:', e)
@@ -486,12 +522,6 @@ export async function reuploadQualificationDocument(
             return { success: false, error: 'Credential not found.' }
         }
 
-        const documentUrlParsed = z.string().url().safeParse(uploaded.publicUrl)
-        if (!documentUrlParsed.success) {
-            await supabase.storage.from('qualifications').remove([uploaded.storagePath])
-            return { success: false, error: 'Invalid document URL.' }
-        }
-
         if (qual.document_url) {
             await removeQualificationStorageFile(supabase, qual.document_url)
         }
@@ -499,7 +529,7 @@ export async function reuploadQualificationDocument(
         const { error: updateError } = await supabase
             .from('professional_qualifications')
             .update({
-                document_url: documentUrlParsed.data,
+                document_url: uploaded.storagePath,
                 document_approved: null,
                 updated_at: new Date().toISOString(),
             })
@@ -527,7 +557,7 @@ export async function reuploadQualificationDocument(
             },
         })
 
-        return { success: true, documentUrl: documentUrlParsed.data }
+        return { success: true, documentUrl: uploaded.signedUrl }
     } catch (e: unknown) {
         const message = e instanceof Error ? e.message : 'Something went wrong while re-uploading your document.'
         console.error('reuploadQualificationDocument:', e)
@@ -559,9 +589,18 @@ export async function getMyQualificationsSanitized(): Promise<
     if (error) {
         return { success: false, error: error.message }
     }
+
+    const qualifications = await Promise.all(
+        (data || []).map(async (q) => {
+            const mapped = mapQualificationForProfessionalSelf(q)
+            const signed = await signQualificationDocumentUrl(supabase, q.document_url)
+            return { ...mapped, documentUrl: signed }
+        }),
+    )
+
     return {
         success: true,
-        qualifications: (data || []).map(mapQualificationForProfessionalSelf),
+        qualifications,
     }
 }
 
@@ -805,6 +844,12 @@ export async function updateAppointmentStatus(id: string, status: string) {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return { success: false as const, error: 'You must be signed in.' }
 
+    const statusParsed = appointmentStatusSchema.safeParse(status)
+    if (!statusParsed.success) {
+        return { success: false as const, error: 'Invalid appointment status.' }
+    }
+    const nextStatus = statusParsed.data
+
     const { data: ap, error: fetchErr } = await supabase
         .from('appointments')
         .select('status, start_time, client:users!appointments_client_id_fkey(name)')
@@ -816,7 +861,7 @@ export async function updateAppointmentStatus(id: string, status: string) {
         return { success: false as const, error: fetchErr?.message || 'Appointment not found.' }
     }
 
-    if (ap.status === status) {
+    if (ap.status === nextStatus) {
         return { success: true as const }
     }
 
@@ -824,7 +869,7 @@ export async function updateAppointmentStatus(id: string, status: string) {
 
     const { error } = await supabase
         .from('appointments')
-        .update({ status, updated_at: new Date().toISOString() })
+        .update({ status: nextStatus, updated_at: new Date().toISOString() })
         .eq('id', id)
         .eq('professional_id', user.id)
 
@@ -838,7 +883,7 @@ export async function updateAppointmentStatus(id: string, status: string) {
             {
                 label: `appointment with ${clientName} (${new Date(ap.start_time as string).toISOString().slice(0, 16).replace('T', ' ')})`,
                 from: ap.status,
-                to: status,
+                to: nextStatus,
             },
         ],
         metadata: { section: 'clients', appointment_id: id },
@@ -852,6 +897,12 @@ export async function updateConsultationRequestStatus(id: string, status: string
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return { success: false as const, error: 'You must be signed in.' }
 
+    const statusParsed = consultationRequestStatusSchema.safeParse(status)
+    if (!statusParsed.success) {
+        return { success: false as const, error: 'Invalid consultation request status.' }
+    }
+    const nextStatus = statusParsed.data
+
     const { data: req, error: fetchErr } = await supabase
         .from('consultation_requests')
         .select('status, client:users!consultation_requests_client_id_fkey(name)')
@@ -863,7 +914,7 @@ export async function updateConsultationRequestStatus(id: string, status: string
         return { success: false as const, error: fetchErr?.message || 'Consultation request not found.' }
     }
 
-    if (req.status === status) {
+    if (req.status === nextStatus) {
         return { success: true as const }
     }
 
@@ -871,7 +922,7 @@ export async function updateConsultationRequestStatus(id: string, status: string
 
     const { error } = await supabase
         .from('consultation_requests')
-        .update({ status, updated_at: new Date().toISOString() })
+        .update({ status: nextStatus, updated_at: new Date().toISOString() })
         .eq('id', id)
         .eq('professional_id', user.id)
 
@@ -885,7 +936,7 @@ export async function updateConsultationRequestStatus(id: string, status: string
             {
                 label: `consultation request from ${clientName}`,
                 from: req.status,
-                to: status,
+                to: nextStatus,
             },
         ],
         metadata: { section: 'consultations', consultation_request_id: id },
@@ -898,6 +949,22 @@ const guestPrescriptionSchema = z.object({
     guestAppointmentId: z.string().uuid('Invalid guest appointment id'),
     prescriptionHtml: z.string().min(1, 'Prescription content is required').max(200000, 'Prescription is too large'),
 })
+
+const appointmentStatusSchema = z.enum([
+    'pending',
+    'confirmed',
+    'cancelled',
+    'completed',
+    'no_show',
+])
+
+const consultationRequestStatusSchema = z.enum([
+    'pending',
+    'accepted',
+    'declined',
+    'cancelled',
+    'completed',
+])
 
 export async function saveGuestPrescription(input: unknown) {
     const supabase = await createClient()
@@ -921,10 +988,15 @@ export async function saveGuestPrescription(input: unknown) {
         return { success: false as const, error: 'You are not allowed to prescribe for this request.' }
     }
 
+    const safeHtml = sanitizeRichHtml(parsed.data.prescriptionHtml)
+    if (!safeHtml.trim()) {
+        return { success: false as const, error: 'Prescription content is required.' }
+    }
+
     const { error } = await supabase
         .from('guest_appointments')
         .update({
-            prescription_html: parsed.data.prescriptionHtml,
+            prescription_html: safeHtml,
             prescription_updated_at: new Date().toISOString(),
         })
         .eq('id', parsed.data.guestAppointmentId)
@@ -1020,7 +1092,13 @@ export async function getProfessionalDashboardData() {
             createdAt: profProfile?.created_at || "",
             updatedAt: profProfile?.updated_at || ""
         },
-        qualifications: qualifications?.map((q: any) => mapQualificationForProfessionalSelf(q)) || [],
+        qualifications: await Promise.all(
+            (qualifications || []).map(async (q: any) => {
+                const mapped = mapQualificationForProfessionalSelf(q)
+                const signed = await signQualificationDocumentUrl(supabase, q.document_url)
+                return { ...mapped, documentUrl: signed }
+            }),
+        ),
         availability: availability?.map(a => ({
             id: a.id,
             professionalId: a.professional_id,
