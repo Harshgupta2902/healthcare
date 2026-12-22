@@ -3,7 +3,6 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { AdminSidebar } from './_components/AdminSidebar'
 import { AdminNavbar } from './_components/AdminNavbar'
-import { getAdminUnreadNotificationCount } from '@/features/admin/actions'
 
 export const metadata: Metadata = {
   robots: {
@@ -35,7 +34,13 @@ export default async function AdminLayout({
     redirect('/')
   }
 
-  const unreadNotificationCount = await getAdminUnreadNotificationCount()
+  // Already verified admin above — skip requireAdmin() round-trip
+  const { count } = await supabase
+    .from('admin_notifications')
+    .select('id', { count: 'exact', head: true })
+    .is('read_at', null)
+
+  const unreadNotificationCount = count ?? 0
 
   return (
     <div className="relative min-h-screen overflow-x-clip bg-lp-surface font-sans text-lp-on-surface">
