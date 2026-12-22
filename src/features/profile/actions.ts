@@ -83,14 +83,20 @@ export async function syncUserSession() {
     const { data: { user }, error } = await supabase.auth.getUser()
     if (error || !user) return null
 
-    // Get current user role from DB to avoid overwriting manual changes (like admin role)
+    // Never trust JWT/user_metadata for role — DB is source of truth.
+    // Signup trigger already whitelists client|professional; metadata cannot elevate to admin.
     const { data: existingUser } = await supabase
         .from('users')
         .select('role')
         .eq('id', user.id)
         .single()
 
-    const finalRole = user.user_metadata?.role || existingUser?.role || 'client'
+    const metaRole = typeof user.user_metadata?.role === 'string'
+        ? user.user_metadata.role.toLowerCase()
+        : null
+    const signupRole =
+        metaRole === 'client' || metaRole === 'professional' ? metaRole : 'client'
+    const finalRole = existingUser?.role || signupRole
 
     // Ensure they are in the 'public.users' table
     // Using upsert handles both first-time (register) and future (login/refresh) syncs
@@ -109,8 +115,6 @@ export async function syncUserSession() {
         console.error("Failed to sync user to public.users table:", upsertError.message)
     }
 
-    // Store essential user data in an unencrypted cookie for convenient access
-    // This addresses the "store user data in cookies" request
     const cookieStore = await cookies();
     const userData = {
         id: user.id,
@@ -123,7 +127,8 @@ export async function syncUserSession() {
         path: '/',
         maxAge: 60 * 60 * 24 * 7, // 1 week
         secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax'
+        sameSite: 'lax',
+        httpOnly: true,
     });
 
     return userData;

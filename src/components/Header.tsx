@@ -96,19 +96,12 @@ export default function Header({ className }: HeaderProps) {
     return () => {
       cancelled = true;
     };
-  }, [mounted, pathname]);
+  }, [mounted]);
 
-  // Resolve the user's role (admins route straight to the admin panel).
+  // Resolve role from DB only — never trust JWT metadata for privilege.
   useEffect(() => {
     if (!user?.id) {
       setRole(null);
-      return;
-    }
-
-    // Prefer role already present on the auth metadata to avoid a DB round-trip.
-    const metaRole = user.user_metadata?.role || user.app_metadata?.role;
-    if (metaRole) {
-      setRole(metaRole);
       return;
     }
 
@@ -231,7 +224,7 @@ export default function Header({ className }: HeaderProps) {
             variant="secondary"
             className="hidden shrink-0 border border-lp-outline-variant/40 bg-lp-surface-container px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-lp-brand nav:inline-flex"
           >
-            {user.user_metadata?.role === "professional" ? (
+            {role === "professional" ? (
               <>
                 Professional <BadgeCheck className="h-3 w-3" />
               </>
@@ -247,7 +240,7 @@ export default function Header({ className }: HeaderProps) {
           <Link href="/services" className={desktopNavClass(pathname === "/services")}>
             Services
           </Link>
-          {(!user || user.user_metadata?.role !== "professional") && (
+          {(!user || role !== "professional") && (
             <Link href="/consultants" className={desktopNavClass(pathname === "/consultants")}>
               Consultants
             </Link>
@@ -257,9 +250,6 @@ export default function Header({ className }: HeaderProps) {
           </Link>
           <Link href="/blog" className={desktopNavClass(pathname?.startsWith("/blog") ?? false)}>
             Blog
-          </Link>
-          <Link href="/docs" className={desktopNavClass(pathname?.startsWith("/docs") ?? false)}>
-            Docs
           </Link>
           <Link href="/support" className={desktopNavClass(pathname?.startsWith("/support") ?? false)}>
             Support
@@ -294,7 +284,7 @@ export default function Header({ className }: HeaderProps) {
             >
               Services
             </Link>
-            {(!user || user.user_metadata?.role !== "professional") && (
+            {(!user || role !== "professional") && (
               <Link
                 href="/consultants"
                 className={mobileNavClass(pathname === "/consultants")}
@@ -316,13 +306,6 @@ export default function Header({ className }: HeaderProps) {
               onClick={() => setIsMobileMenuOpen(false)}
             >
               Blog
-            </Link>
-            <Link
-              href="/docs"
-              className={mobileNavClass(pathname?.startsWith("/docs") ?? false)}
-              onClick={() => setIsMobileMenuOpen(false)}
-            >
-              Docs
             </Link>
             <Link
               href="/support"
